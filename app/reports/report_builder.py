@@ -33,6 +33,9 @@ class ReportBuilder:
         display_name: Optional[str] = None,
         source_format: Optional[str] = None,
         contract_profile: Optional[dict] = None,
+        extraction_notes: Optional[dict] = None,
+        dropped_findings: Optional[list[dict]] = None,
+        pipeline_version: Optional[str] = None,
     ) -> dict:
         debate_histories = debate_histories or []
         missing_clauses = missing_clauses or []
@@ -116,4 +119,10 @@ class ReportBuilder:
             "contract_profile": contract_profile or {},
             "num_pages": len(pages) if pages else 0,
             "num_sections": len(sections) if sections else 0,
+            # Scanned pages, struck-through text, form values and comments found while reading the PDF
+            "extraction_notes": extraction_notes or {},
+            # Checks whose finding was removed (rejected, unverifiable evidence, or an error)
+            "dropped_findings": dropped_findings or [],
+            # Saved audits from another version are re-run instead of reused
+            "pipeline_version": pipeline_version,
         }

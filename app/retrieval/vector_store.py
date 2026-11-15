@@ -66,6 +66,9 @@ class VectorStore:
                         "source",
                         "pdf"
                     ),
+                    # Chunks can run over a page break; these let quotes be cited to their own page
+                    "end_page": chunk.get("end_page") or chunk["page_number"],
+                    "page_map": chunk["metadata"].get("page_map", ""),
                 }
                 for chunk in chunks
             ],

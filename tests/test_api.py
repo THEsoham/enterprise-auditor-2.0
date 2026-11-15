@@ -25,7 +25,12 @@ def client(tmp_path, monkeypatch):
         audits.append(pdf_path)
         formats.append(source_format)
         tables_seen.append(tables)
-        report = {"document_name": pdf_path.name, "display_name": display_name, "findings": [{"title": "x"}]}
+        report = {
+            "document_name": pdf_path.name,
+            "display_name": display_name,
+            "findings": [{"title": "x"}],
+            "pipeline_version": main.PIPELINE_VERSION,
+        }
         (reports / f"{pdf_path.stem}_audit.json").write_text(json.dumps(report), encoding="utf-8")
         return {"report": report}
 
@@ -34,6 +39,8 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(main, "_run_pipeline", fake_pipeline)
     monkeypatch.setattr(main, "_ensure_indexed", fake_index)
+    # Tests behave the same whether or not Tesseract OCR is installed on this machine
+    monkeypatch.setattr(main, "ocr_available", lambda: False)
 
     test_client = TestClient(main.app)
     test_client.audits = audits
@@ -65,8 +72,27 @@ def test_rejects_pdf_without_text(client):
     assert client.audits == []
 
 
-def test_rejects_corrupt_pdf(client):
+def test_rejects_corrupt_pdf(client, monkeypatch):
     assert _upload(client, "broken.pdf", b"not a pdf").status_code == 400
+    # A corrupt file is refused even when scans could be read with OCR
+    monkeypatch.setattr(main, "ocr_available", lambda: True)
+    assert _upload(client, "broken.pdf", b"not a pdf").status_code == 400
+
+
+def test_scanned_pdf_is_accepted_when_ocr_is_available(client, monkeypatch):
+    monkeypatch.setattr(main, "ocr_available", lambda: True)
+    assert _upload(client, "scan.pdf", _pdf()).status_code == 200
+    assert len(client.audits) == 1
+
+
+def test_audit_from_an_older_pipeline_is_run_again(client):
+    content = _pdf("A real contract.")
+    _upload(client, "contract.pdf", content)
+    report_path = client.reports / "contract_audit.json"
+    report_path.write_text(json.dumps({"findings": [{"title": "x"}], "pipeline_version": "old"}), encoding="utf-8")
+
+    _upload(client, "contract.pdf", content)
+    assert len(client.audits) == 2
 
 
 def test_same_file_twice_reuses_the_audit(client):

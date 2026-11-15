@@ -377,9 +377,15 @@ def test_sentence_across_pages_stays_in_one_chunk():
     assert any(quote_in_text(quote, c.text) for c in chunks)
     assert all(c.section == "4. TERMINATION" for c in chunks)
 
-    # A finished page is left alone
-    finished = [{"page_number": 1, "text": "Done here."}, {"page_number": 2, "text": "new sentence."}]
-    assert chunk_pages(finished)[0].text == "Done here."
+    # A chunk can run over a page break, and each quote is still cited to its own page
+    finished = [{"page_number": 1, "text": "Done here."}, {"page_number": 2, "text": "A new sentence starts here."}]
+    chunk = chunk_pages(finished)[0].model_dump()
+    assert (chunk["page_number"], chunk["end_page"]) == (1, 2)
+    grounded = ground_evidence(
+        {"evidence": [{"quote": "A new sentence starts here."}, {"quote": "Done here."}]},
+        [{"chunk_id": chunk["chunk_id"], "text": chunk["text"], "metadata": chunk["metadata"]}],
+    )["grounded"]
+    assert [item["page"] for item in grounded] == [2, 1]
 
 
 def test_keyword_search_handles_word_forms_and_everyday_wording():

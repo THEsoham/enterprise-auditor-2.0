@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from app.chunking.chunk_models import page_label
 from app.verification.verification_models import VerificationResult
 
 
@@ -88,7 +89,7 @@ class GeminiVerifier:
             [
                 (
                     f"CHUNK ID: {item['chunk_id']}\n"
-                    f"PAGE: {item['metadata'].get('page_number')}\n"
+                    f"PAGE: {page_label(item['metadata'])}\n"
                     f"SECTION: {item['metadata'].get('section')}\n"
                     f"TEXT:\n{item['text']}"
                 )

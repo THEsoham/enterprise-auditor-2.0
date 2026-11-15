@@ -53,6 +53,9 @@ def ground_evidence(finding: dict, evidence: list[dict]) -> dict:
     contract chunks. Grounded quotes get their chunk ID, page, and section
     corrected to the chunk where the text was actually found.
     """
+    # Imported here: chunk_models imports this module's punctuation map
+    from app.chunking.chunk_models import page_of_quote
+
     grounded = []
     ungrounded = []
 
@@ -68,10 +71,12 @@ def ground_evidence(finding: dict, evidence: list[dict]) -> dict:
 
         if match:
             metadata = match.get("metadata") or {}
+            # A chunk can run over a page break, so find the page the quote itself is on
+            page = page_of_quote(match, quote) or metadata.get("page_number", item.get("page"))
             grounded.append({
                 **item,
                 "chunk_id": match.get("chunk_id", item.get("chunk_id")),
-                "page": metadata.get("page_number", item.get("page")),
+                "page": page,
                 "section": metadata.get("section") or item.get("section"),
                 "grounded": True,
             })

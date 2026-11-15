@@ -2,6 +2,8 @@ import math
 import re
 from collections import Counter
 
+from app.chunking.semantic_chunker import search_text
+
 
 # Standard English stopwords to eliminate noise in BM25 scoring
 STOPWORDS = {
@@ -89,7 +91,8 @@ class BM25Index:
             text = chunk.get("text", "")
             meta = chunk.get("metadata", {})
 
-            tokens = tokenize(text)
+            # Include the section heading, which later pieces of a long section don't repeat
+            tokens = tokenize(search_text(chunk))
             doc_len = len(tokens)
 
             self.doc_ids.append(cid)

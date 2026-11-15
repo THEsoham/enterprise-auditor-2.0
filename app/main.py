@@ -26,7 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.ingestion.docx_reader import docx_to_text, extract_docx_tables
-from app.pipeline.audit_pipeline import AuditPipeline
+from app.ingestion.pdf_loader import ocr_available
+from app.pipeline.audit_pipeline import AuditPipeline, PIPELINE_VERSION
 from app.debate.debate_graph import DebateEngine
 from app.scoring.risk_scorer import RiskScorer
 
@@ -135,6 +136,20 @@ def _text_to_pdf(text: str, pdf_path: Path) -> None:
     writer.close()
 
 
+def _pdf_opens(content: bytes) -> bool:
+    """False for files that are not readable PDFs."""
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        import fitz
+
+    try:
+        with fitz.open(stream=content, filetype="pdf") as doc:
+            return doc.page_count > 0
+    except Exception:
+        return False
+
+
 def _pdf_has_text(content: bytes) -> bool:
     """False for corrupt PDFs and for image-only PDFs such as scans."""
     try:
@@ -150,12 +165,17 @@ def _pdf_has_text(content: bytes) -> bool:
 
 
 def _saved_report(pdf_path: Path) -> Optional[dict]:
-    """A previous audit of this exact file, unless it found nothing (e.g. an API outage)."""
+    """
+    A previous audit of this exact file, unless it found nothing (e.g. an API outage)
+    or was made by an older version of the pipeline, whose results may since have improved.
+    """
     report_path = REPORTS_DIR / f"{pdf_path.stem}_audit.json"
     if not report_path.exists():
         return None
     with open(report_path, "r", encoding="utf-8") as f:
         report = json.load(f)
+    if report.get("pipeline_version") != PIPELINE_VERSION:
+        return None
     return report if report.get("findings") else None
 
 
@@ -233,7 +253,10 @@ async def upload_document(file: UploadFile = File(...)):
     content_id = hashlib.sha256(content).hexdigest()[:12]
 
     if ext == ".pdf":
-        if not _pdf_has_text(content):
+        if not _pdf_opens(content):
+            raise HTTPException(status_code=400, detail=f"{original_name} could not be opened as a PDF.")
+        # With Tesseract installed, scanned PDFs are read with OCR
+        if not _pdf_has_text(content) and not ocr_available():
             raise HTTPException(
                 status_code=400,
                 detail=(

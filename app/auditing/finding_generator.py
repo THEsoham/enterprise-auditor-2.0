@@ -3,6 +3,7 @@ import os
 
 from openai import OpenAI
 
+from app.chunking.chunk_models import page_label
 from app.verification.verifier import parse_json_object
 
 
@@ -83,9 +84,10 @@ def format_evidence(evidence: list[dict]) -> str:
         [
             (
                 f"Chunk ID: {item['chunk_id']}\n"
-                f"Page: {item['metadata'].get('page_number')}\n"
+                f"Page: {page_label(item['metadata'])}\n"
                 f"Section: {item['metadata'].get('section')}\n"
-                f"Text:\n{item['text']}"
+                + (f"Added as context: {item['context']}\n" if item.get("context") else "")
+                + f"Text:\n{item['text']}"
             )
             for item in evidence
         ]

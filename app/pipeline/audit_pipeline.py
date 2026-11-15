@@ -13,10 +13,10 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
     except Exception:
         pass
 
-from app.ingestion.pdf_loader import load_pdf
+from app.ingestion.pdf_loader import load_pdf_with_notes
 from app.ingestion.table_extractor import TableExtractor
 from app.ingestion.signature_analyzer import SignatureAnalyzer
-from app.chunking.semantic_chunker import chunk_pages
+from app.chunking.semantic_chunker import chunk_pages, search_text
 from app.retrieval.retriever import Retriever
 from app.retrieval.bm25 import BM25Index
 from app.auditing.audit_planner import AuditPlanner, AuditProbe
@@ -30,6 +30,60 @@ from app.graph.graph_builder import GraphBuilder
 from app.reports.report_builder import ReportBuilder
 from app.reports.json_exporter import JsonExporter
 from app.reports.markdown_exporter import MarkdownExporter
+
+
+# Bump when extraction, chunking or retrieval changes, so audits saved by an older
+# version are run again instead of being served from the cache (see main._saved_report)
+PIPELINE_VERSION = "2.1"
+
+
+def _pages_label(pages: list[int]) -> str:
+    return ("page " if len(pages) == 1 else "pages ") + ", ".join(str(p) for p in pages)
+
+
+def coverage_warnings(notes: dict, dropped: list[dict]) -> list[str]:
+    """
+    Plain-English warnings about anything the audit could not read or check, so a
+    clean-looking report never hides missing coverage.
+    """
+    warnings = []
+
+    if notes.get("pages_without_text"):
+        warnings.append(
+            f"No text could be read from {_pages_label(notes['pages_without_text'])} (probably scanned images), "
+            "so those pages were not audited and missing-clause results may be wrong. "
+            "Upload a PDF with selectable text to audit them."
+        )
+    if notes.get("ocr_pages"):
+        warnings.append(
+            f"{_pages_label(notes['ocr_pages']).capitalize()} were scanned images and were read with OCR; "
+            "quotes from them may contain recognition errors."
+        )
+    struck_pages = sorted({s["page"] for s in notes.get("struck_text", [])})
+    if struck_pages:
+        warnings.append(
+            f"Struck-through text on {_pages_label(struck_pages)} was treated as deleted and left out of the audit."
+        )
+    comments = notes.get("comments", [])
+    if comments:
+        warnings.append(
+            f"The PDF has {len(comments)} reviewer comment(s) on {_pages_label(sorted({c['page'] for c in comments}))}. "
+            "Comments are not contract text and were not audited."
+        )
+
+    unverified = [d for d in dropped if d["reason"] == "unverified"]
+    if unverified:
+        areas = ", ".join(d["target_area"] for d in unverified)
+        warnings.append(
+            f"{len(unverified)} possible issue(s) were found but removed because their quoted evidence could not "
+            f"be matched to the contract text: {areas}. Review these areas manually."
+        )
+    failed = [d for d in dropped if d["reason"] == "error"]
+    if failed:
+        areas = ", ".join(d["target_area"] for d in failed)
+        warnings.append(f"{len(failed)} check(s) could not run because of an error, so they were not audited: {areas}.")
+
+    return warnings
 
 
 class AuditPipeline:
@@ -55,6 +109,8 @@ class AuditPipeline:
         self.report_builder = ReportBuilder()
         self.json_exporter = JsonExporter()
         self.markdown_exporter = MarkdownExporter()
+        # What extraction had to handle specially (scans, struck text, comments); set by index_document
+        self.extraction_notes: dict = {}
 
     def index_document(self, pdf_path: str | Path) -> tuple[list[dict], list[dict]]:
         """
@@ -71,7 +127,7 @@ class AuditPipeline:
 
         # 1. Ingestion
         print("[1/9] Ingesting PDF and mapping pages...")
-        pages = load_pdf(pdf_path)
+        pages, self.extraction_notes = load_pdf_with_notes(pdf_path)
 
         # 3. Chunking & Indexing
         print("[3/9] Creating section-aware semantic chunks...")
@@ -79,7 +135,8 @@ class AuditPipeline:
 
         print("[4/9] Populating Hybrid Retrieval (BM25 + Vector embeddings)...")
         # Upsert chunks into Chroma using fast batched embeddings
-        chunk_texts = [c["text"] for c in raw_chunks]
+        # Embed each chunk with its section heading, which later pieces of a long section don't repeat
+        chunk_texts = [search_text(c) for c in raw_chunks]
         embeddings = self.retriever.embedding_service.embed_batch(chunk_texts)
         self.retriever.vector_store.add_chunks(chunks=raw_chunks, embeddings=embeddings)
         self.retriever.index_chunks(raw_chunks)
@@ -167,6 +224,8 @@ class AuditPipeline:
         findings = []
         risk_scores = []
         debate_histories = []
+        # Checks that ended without a finding for a reason other than "nothing found"
+        dropped: list[dict] = []
 
         from concurrent.futures import ThreadPoolExecutor
 
@@ -187,7 +246,16 @@ class AuditPipeline:
                 verdict = str(verification.get("verdict", "")).upper()
                 if verdict in {"REJECTED", "UNSUPPORTED", "UNVERIFIED"}:
                     print(f"  [DROPPED] '{target_area}': {verdict} ({verification.get('verifier_model', '')})")
-                    return None
+                    return {
+                        "dropped": {
+                            "target_area": target_area or query_text[:50],
+                            "verdict": verdict,
+                            # REJECTED: the verifier disagreed on the merits. UNSUPPORTED/UNVERIFIED:
+                            # the evidence could not be checked, so a real issue may have been lost.
+                            "reason": "rejected" if verdict == "REJECTED" else "unverified",
+                            "verification_reasoning": verification.get("reasoning", ""),
+                        }
+                    }
 
                 # Keep the Skeptic's verdict on the finding so reports can show it
                 finding["verdict"] = verdict
@@ -208,14 +276,23 @@ class AuditPipeline:
                 }
             except Exception as probe_err:
                 print(f"  [WARN] Probe '{target_area}' skipped: {probe_err}")
-                return None
+                return {
+                    "dropped": {
+                        "target_area": target_area or query_text[:50],
+                        "verdict": "ERROR",
+                        "reason": "error",
+                        "verification_reasoning": str(probe_err),
+                    }
+                }
 
         max_workers = min(len(probes_to_run), 4) if probes_to_run else 1
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             probe_results = list(pool.map(_execute_single_probe, probes_to_run))
 
         for pr in probe_results:
-            if pr:
+            if pr and "dropped" in pr:
+                dropped.append(pr["dropped"])
+            elif pr:
                 findings.append(pr["finding"])
                 risk_scores.append(pr["risk_score"])
                 debate_histories.append(pr["history"])
@@ -227,6 +304,10 @@ class AuditPipeline:
             risk_scores=risk_scores,
             missing_clauses=missing_clauses,
             profile=profile.model_dump(),
+        )
+        # Template and not-a-contract warnings stay first; they decide how the score is shown
+        health_score["warnings"] = health_score.get("warnings", []) + coverage_warnings(
+            self.extraction_notes, dropped
         )
 
         nx_graph = self.graph_builder.build(
@@ -255,6 +336,9 @@ class AuditPipeline:
             sections=plan.detected_sections,
             source_format=source_format,
             contract_profile=profile.model_dump(),
+            extraction_notes=self.extraction_notes,
+            dropped_findings=dropped,
+            pipeline_version=PIPELINE_VERSION,
         )
 
         # Export report artifacts

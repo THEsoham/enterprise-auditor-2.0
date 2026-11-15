@@ -2,6 +2,8 @@ import re
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
+from app.chunking.chunk_models import page_of_quote
+
 
 class Obligation(BaseModel):
     obligation_id: str
@@ -224,6 +226,8 @@ class ObligationExtractor:
 
                 durations = find_durations(sentence)
                 duty_text = self._trim(sentence)
+                # A chunk can run over a page break, so use the page this sentence is on
+                sentence_page = page_of_quote(chunk, sentence) or page
 
                 if party and DUTY_PATTERN.search(sentence):
                     label, days = durations[0] if durations else ("Ongoing", None)
@@ -234,7 +238,7 @@ class ObligationExtractor:
                         timeframe_label=label,
                         days=days,
                         section=section,
-                        page=page,
+                        page=sentence_page,
                         quote=sentence,
                     )
                     {"Provider": prov_obls, "Customer": cust_obls}.get(party, mut_obls).append(obligation)
@@ -247,7 +251,7 @@ class ObligationExtractor:
                         party=timeline_party or "General",
                         action=duty_text,
                         section=section,
-                        page=page,
+                        page=sentence_page,
                         quote=sentence,
                     ))
 
