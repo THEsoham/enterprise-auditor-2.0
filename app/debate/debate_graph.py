@@ -75,10 +75,19 @@ class DebateEngine:
 
         self.graph = graph.compile()
 
-    def run(self, query: str) -> dict:
+    def run(
+        self,
+        query: str,
+        sections: list[str] | None = None,
+        search_queries: list[str] | None = None,
+    ) -> dict:
 
         initial_state: DebateState = {
             "query": query,
+            "sections": list(sections or []),
+            "search_queries": list(search_queries or []),
+            "audit_status": "",
+            "audit_reasoning": "",
             "finding": None,
             "evidence": [],
             "verification": None,

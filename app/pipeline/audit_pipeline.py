@@ -17,6 +17,7 @@ from app.ingestion.pdf_loader import load_pdf_with_notes
 from app.ingestion.table_extractor import TableExtractor
 from app.ingestion.signature_analyzer import SignatureAnalyzer
 from app.chunking.semantic_chunker import chunk_pages, search_text
+from app.retrieval.contextualizer import add_context
 from app.retrieval.retriever import Retriever
 from app.retrieval.bm25 import BM25Index
 from app.auditing.audit_planner import AuditPlanner, AuditProbe
@@ -34,7 +35,7 @@ from app.reports.markdown_exporter import MarkdownExporter
 
 # Bump when extraction, chunking or retrieval changes, so audits saved by an older
 # version are run again instead of being served from the cache (see main._saved_report)
-PIPELINE_VERSION = "2.1"
+PIPELINE_VERSION = "2.2"
 
 
 def _pages_label(pages: list[int]) -> str:
@@ -132,6 +133,8 @@ class AuditPipeline:
         # 3. Chunking & Indexing
         print("[3/9] Creating section-aware semantic chunks...")
         raw_chunks = [c.model_dump() for c in chunk_pages(pages)]
+        # Give each chunk a context line (document and parties) to be searched with it
+        add_context(raw_chunks, parties=self.audit_planner.extract_parties(raw_chunks))
 
         print("[4/9] Populating Hybrid Retrieval (BM25 + Vector embeddings)...")
         # Upsert chunks into Chroma using fast batched embeddings
@@ -226,6 +229,8 @@ class AuditPipeline:
         debate_histories = []
         # Checks that ended without a finding for a reason other than "nothing found"
         dropped: list[dict] = []
+        # Areas the Auditor checked and found balanced ("no_issue") or absent ("not_found")
+        checked_areas: list[dict] = []
 
         from concurrent.futures import ThreadPoolExecutor
 
@@ -236,9 +241,23 @@ class AuditPipeline:
 
             try:
                 engine = DebateEngine(max_rounds=self.debate.max_rounds)
-                result = engine.run(query=query_text)
+                result = engine.run(
+                    query=query_text,
+                    sections=getattr(probe, "target_sections", None),
+                    search_queries=getattr(probe, "search_queries", None),
+                )
                 finding = result.get("finding")
                 verification = result.get("verification")
+
+                if not finding and result.get("audit_status") in {"no_issue", "not_found"}:
+                    # The Auditor looked and found nothing to report: a result, not a loss
+                    return {
+                        "checked": {
+                            "target_area": target_area or query_text[:50],
+                            "outcome": result["audit_status"],
+                            "reasoning": result.get("audit_reasoning", ""),
+                        }
+                    }
 
                 if not finding or not verification:
                     return None
@@ -292,6 +311,8 @@ class AuditPipeline:
         for pr in probe_results:
             if pr and "dropped" in pr:
                 dropped.append(pr["dropped"])
+            elif pr and "checked" in pr:
+                checked_areas.append(pr["checked"])
             elif pr:
                 findings.append(pr["finding"])
                 risk_scores.append(pr["risk_score"])
@@ -338,6 +359,7 @@ class AuditPipeline:
             contract_profile=profile.model_dump(),
             extraction_notes=self.extraction_notes,
             dropped_findings=dropped,
+            checked_areas=checked_areas,
             pipeline_version=PIPELINE_VERSION,
         )
 

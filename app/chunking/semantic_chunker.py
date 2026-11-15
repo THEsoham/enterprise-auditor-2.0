@@ -318,12 +318,16 @@ def chunk_pages(
 
 def search_text(chunk: dict) -> str:
     """
-    The text to embed and keyword-index for a chunk: its section heading plus its text.
-    Only the first piece of a long section contains the heading, so later pieces would
-    otherwise not be found by a search for the section's subject.
+    The text to embed and keyword-index for a chunk: a context line (document and parties,
+    plus an AI summary when enabled, see app/retrieval/contextualizer.py), its section
+    heading, then its text. Only the first piece of a long section contains the heading,
+    so later pieces would otherwise not be found by a search for the section's subject.
+    The chunk's own text is unchanged; quotes are always checked against that.
     """
-    section = chunk.get("section") or (chunk.get("metadata") or {}).get("section") or ""
+    metadata = chunk.get("metadata") or {}
+    section = chunk.get("section") or metadata.get("section") or ""
     text = chunk.get("text", "")
+    lines = [line for line in (metadata.get("context"), metadata.get("summary")) if line]
     if section and not text.lstrip().startswith(section):
-        return f"{section}\n{text}"
-    return text
+        lines.append(section)
+    return "\n".join(lines + [text])

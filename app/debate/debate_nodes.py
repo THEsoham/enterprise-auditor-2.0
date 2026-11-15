@@ -17,10 +17,14 @@ class DebateNodes:
         result = self.auditor.audit(
             query=state["query"],
             n_results=5,
+            extra_queries=state.get("search_queries") or None,
+            sections=state.get("sections") or None,
         )
 
         state["finding"] = result.get("finding")
         state["evidence"] = result.get("evidence", [])
+        state["audit_status"] = result.get("status", "")
+        state["audit_reasoning"] = result.get("reasoning", "")
 
         return state
 

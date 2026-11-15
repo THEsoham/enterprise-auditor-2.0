@@ -35,6 +35,7 @@ class ReportBuilder:
         contract_profile: Optional[dict] = None,
         extraction_notes: Optional[dict] = None,
         dropped_findings: Optional[list[dict]] = None,
+        checked_areas: Optional[list[dict]] = None,
         pipeline_version: Optional[str] = None,
     ) -> dict:
         debate_histories = debate_histories or []
@@ -123,6 +124,8 @@ class ReportBuilder:
             "extraction_notes": extraction_notes or {},
             # Checks whose finding was removed (rejected, unverifiable evidence, or an error)
             "dropped_findings": dropped_findings or [],
+            # Areas checked with nothing to report: balanced terms ("no_issue") or no clause ("not_found")
+            "checked_areas": checked_areas or [],
             # Saved audits from another version are re-run instead of reused
             "pipeline_version": pipeline_version,
         }

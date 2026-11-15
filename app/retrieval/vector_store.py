@@ -69,6 +69,9 @@ class VectorStore:
                     # Chunks can run over a page break; these let quotes be cited to their own page
                     "end_page": chunk.get("end_page") or chunk["page_number"],
                     "page_map": chunk["metadata"].get("page_map", ""),
+                    # Context line and optional summary, embedded with the chunk (see contextualizer)
+                    "context": chunk["metadata"].get("context", ""),
+                    "summary": chunk["metadata"].get("summary", ""),
                 }
                 for chunk in chunks
             ],

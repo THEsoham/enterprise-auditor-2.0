@@ -159,6 +159,16 @@ class MarkdownExporter:
                 md.append(f"- ✓ **{title}**: {plain} *({where}: \"{quote}\")*")
         md.append("")
 
+        # Areas the AI checked and found nothing to report, so a short report is not mistaken for a shallow one
+        checked_areas = report.get("checked_areas", [])
+        if checked_areas:
+            md.append("**Also checked, nothing to report:**")
+            for area in checked_areas:
+                outcome = "balanced, market-standard terms" if area.get("outcome") == "no_issue" else "no clause found"
+                reason = area.get("reasoning", "")
+                md.append(f"- {area.get('target_area', '')}: {outcome}" + (f". {reason}" if reason else ""))
+            md.append("")
+
         # 5. What's Missing?
         md.append(f"## 5. ⚠️ What's Missing? (Protective Baseline Gap Analysis)")
         md.append("| Status | Protection Requirement | Risk Impact | Recommended Action |")

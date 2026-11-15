@@ -1,8 +1,10 @@
+import os
 import re
 
 from dotenv import load_dotenv
 
 from app.retrieval.bm25 import BM25Index
+from app.retrieval.reranker import Reranker
 from app.retrieval.embeddings import EmbeddingService
 from app.retrieval.vector_store import VectorStore
 
@@ -26,6 +28,49 @@ QUERY_SYNONYMS = {
 # How much extra context a search may add on top of its best matches
 MAX_NEIGHBOURS = 2
 MAX_CROSS_REFERENCES = 3
+MAX_DEFINITIONS = 2
+
+# Candidates collected by hybrid search before the reranker picks the best
+MIN_CANDIDATES = 20
+
+# Contracts up to this size are given to the Auditor whole instead of searched
+# (about 4 characters per token). 0 turns whole-document mode off.
+DEFAULT_FULL_CONTEXT_MAX_TOKENS = 30000
+
+# Defined terms: "Fees" means ...; "Services" shall have the meaning ...; (the "Effective Date")
+_QUOTE_OPEN = "\"\u201c"
+_QUOTE_CLOSE = "\"\u201d"
+DEFINITION_PATTERNS = [
+    re.compile(rf"[{_QUOTE_OPEN}]([A-Z][\w\- ]{{1,40}}?)[{_QUOTE_CLOSE}]\s+(?:shall\s+)?mean"),
+    re.compile(rf"[{_QUOTE_OPEN}]([A-Z][\w\- ]{{1,40}}?)[{_QUOTE_CLOSE}]\s+(?:shall\s+have|has)\s+the\s+meaning"),
+    re.compile(rf"\((?:the\s+|each,?\s+an?\s+|together,?\s+the\s+|collectively,?\s+the\s+)?[{_QUOTE_OPEN}]([A-Z][\w\- ]{{1,40}}?)[{_QUOTE_CLOSE}]\)"),
+]
+# Defined terms that name the parties or the contract itself; linking them adds nothing
+UNLINKED_TERMS = {
+    "agreement", "party", "parties", "customer", "provider", "client", "vendor", "supplier",
+    "buyer", "seller", "company", "contractor", "consultant", "licensor", "licensee",
+    "landlord", "tenant", "service provider", "purchaser",
+}
+
+
+def full_context_max_chars() -> int:
+    try:
+        tokens = int(os.getenv("FULL_CONTEXT_MAX_TOKENS", DEFAULT_FULL_CONTEXT_MAX_TOKENS))
+    except ValueError:
+        tokens = DEFAULT_FULL_CONTEXT_MAX_TOKENS
+    return max(tokens, 0) * 4
+
+
+def find_definitions(chunks: list[dict]) -> dict[str, str]:
+    """{defined term: chunk ID where it is defined}, first definition wins."""
+    definitions: dict[str, str] = {}
+    for chunk in chunks:
+        for pattern in DEFINITION_PATTERNS:
+            for match in pattern.finditer(chunk.get("text", "")):
+                term = match.group(1).strip()
+                if term.lower() not in UNLINKED_TERMS:
+                    definitions.setdefault(term, chunk["chunk_id"])
+    return definitions
 
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 
@@ -107,6 +152,9 @@ class Retriever:
         self.bm25 = BM25Index()
         # All chunks in document order, to add neighbouring and cross-referenced context
         self.ordered_chunks: list[dict] = []
+        # Defined term -> chunk ID of its definition
+        self.definitions: dict[str, str] = {}
+        self.reranker = Reranker()
 
     def index_chunks(self, chunks: list[dict]) -> None:
         """Indexes chunks into the in-memory BM25 index."""
@@ -126,6 +174,40 @@ class Retriever:
             ),
             key=lambda c: c["chunk_id"],
         )
+        self.definitions = find_definitions(self.ordered_chunks)
+
+    def _ensure_loaded(self) -> None:
+        """Load the indexed document from Chroma when this retriever has not seen it yet."""
+        if self.bm25.corpus_size:
+            return
+        try:
+            coll_data = self.vector_store.collection.get()
+            if coll_data and coll_data.get("ids"):
+                c_ids = coll_data["ids"]
+                c_docs = coll_data["documents"]
+                c_metas = coll_data["metadatas"]
+                self.index_chunks([
+                    {
+                        "chunk_id": c_ids[i],
+                        "text": c_docs[i],
+                        "metadata": c_metas[i] if c_metas else {},
+                    }
+                    for i in range(len(c_ids))
+                ])
+        except Exception:
+            pass
+
+    def whole_document(self) -> list[dict] | None:
+        """
+        Every chunk in reading order when the contract is short enough to give the Auditor in
+        full, so no clause can be missed by search. None for longer contracts.
+        """
+        limit = full_context_max_chars()
+        if not limit or not self.ordered_chunks:
+            return None
+        if sum(len(c["text"]) for c in self.ordered_chunks) > limit:
+            return None
+        return [dict(c) for c in self.ordered_chunks]
 
     def expand_context(self, results: list[dict]) -> list[dict]:
         """
@@ -177,11 +259,25 @@ class Retriever:
                     add(chunk, f"referred to by {result['chunk_id']}")
                     references += 1
 
+        # Defined terms the matches use ("Confidential Information", "Fees") and where they are defined
+        definitions = 0
+        for result in results + list(extras):
+            text = result.get("text", "")
+            for term, chunk_id in self.definitions.items():
+                if definitions >= MAX_DEFINITIONS or chunk_id in included:
+                    continue
+                if re.search(rf"\b{re.escape(term)}\b", text):
+                    chunk = self.ordered_chunks[position[chunk_id]] if chunk_id in position else None
+                    if chunk:
+                        add(chunk, f"defines \"{term}\"")
+                        definitions += 1
+
         return results + extras
 
-    def vector_search(self, query: str, n_results: int = 8) -> list[dict]:
+    def vector_search(self, query: str, n_results: int = 8, query_embedding: list[float] | None = None) -> list[dict]:
         """Perform semantic search using ChromaDB."""
-        query_embedding = self.embedding_service.embed(query)
+        if query_embedding is None:
+            query_embedding = self.embedding_service.embed(query)
 
         results = self.vector_store.search(
             query_embedding=query_embedding,
@@ -219,14 +315,90 @@ class Retriever:
         n_results: int = 5,
         rrf_k: int = 60,
         expand: bool = True,
+        extra_queries: list[str] | None = None,
+        sections: list[str] | None = None,
     ) -> list[dict]:
         """
-        Execute Hybrid Retrieval using Reciprocal Rank Fusion (RRF), then add the
-        neighbouring and cross-referenced chunks the matches depend on (expand_context).
-        Falls back gracefully to vector search if BM25 index is unpopulated.
+        Find the evidence for a question:
+        1. A short contract is returned whole, in reading order (whole_document).
+        2. Otherwise hybrid search (BM25 + embeddings) runs for the question and each of
+           extra_queries, and Reciprocal Rank Fusion merges every ranked list.
+        3. The reranker reorders the ~20 candidates by how well each answers the question.
+        4. Chunks from the target sections get up to n_results - 2 of the places.
+        5. Neighbouring pieces, cross-referenced sections and definitions are added.
         """
-        results = self._hybrid_search(query=query, n_results=n_results, rrf_k=rrf_k)
+        self._ensure_loaded()
+
+        whole = self.whole_document()
+        if whole is not None:
+            return whole
+
+        queries = [query] + [q for q in (extra_queries or []) if q and q != query]
+        n_candidates = max(MIN_CANDIDATES, n_results * 4)
+        candidates = self._fused_search(queries, n_candidates=n_candidates, rrf_k=rrf_k)
+
+        sections = [s for s in (sections or []) if s]
+        if sections:
+            # Make sure the target sections are among the candidates
+            have = {c["chunk_id"] for c in candidates}
+            candidates += [
+                dict(c) for c in self.ordered_chunks
+                if c["metadata"].get("section") in sections and c["chunk_id"] not in have
+            ]
+
+        if len(candidates) > n_results:
+            candidates = self.reranker.rerank(query, candidates)
+
+        results = self._select(candidates, n_results=n_results, sections=sections)
         return self.expand_context(results) if expand else results
+
+    @staticmethod
+    def _select(candidates: list[dict], n_results: int, sections: list[str]) -> list[dict]:
+        """
+        The best n_results candidates, with up to n_results - 2 places kept for the target
+        sections, so the answer's own section is read first but other sections still fit
+        (an exception or a definition is often elsewhere).
+        """
+        if not sections:
+            return candidates[:n_results]
+        quota = max(1, n_results - 2)
+        in_section = [c for c in candidates if (c.get("metadata") or {}).get("section") in sections][:quota]
+        chosen = {c["chunk_id"] for c in in_section}
+        rest = [c for c in candidates if c["chunk_id"] not in chosen][: n_results - len(in_section)]
+        chosen |= {c["chunk_id"] for c in rest}
+        # Keep the reranked order
+        return [c for c in candidates if c["chunk_id"] in chosen]
+
+    def _fused_search(self, queries: list[str], n_candidates: int, rrf_k: int) -> list[dict]:
+        """
+        Run vector and BM25 search for every query and merge all the ranked lists with
+        Reciprocal Rank Fusion: score(chunk) = sum over lists of 1 / (k + rank).
+        """
+        try:
+            embeddings = self.embedding_service.embed_batch(queries)
+        except Exception:
+            embeddings = [None] * len(queries)
+
+        ranked_lists = []
+        for text, embedding in zip(queries, embeddings):
+            ranked_lists.append(self.vector_search(query=text, n_results=n_candidates, query_embedding=embedding))
+            ranked_lists.append(self.bm25_search(query=expand_query(text), n_results=n_candidates))
+
+        scores: dict[str, float] = {}
+        chunk_map: dict[str, dict] = {}
+        for ranked in ranked_lists:
+            for rank, item in enumerate(ranked, start=1):
+                cid = item["chunk_id"]
+                scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + rank)
+                chunk_map.setdefault(cid, item)
+
+        ordered = sorted(scores, key=lambda cid: scores[cid], reverse=True)[:n_candidates]
+        fused = []
+        for cid in ordered:
+            item = dict(chunk_map[cid])
+            item["rrf_score"] = round(scores[cid], 5)
+            fused.append(item)
+        return fused
 
     def _hybrid_search(
         self,
@@ -236,25 +408,7 @@ class Retriever:
     ) -> list[dict]:
         vector_results = self.vector_search(query=query, n_results=n_results * 2)
 
-        # If BM25 index is not yet loaded in memory, try to populate from Chroma collection
-        if self.bm25.corpus_size == 0:
-            try:
-                coll_data = self.vector_store.collection.get()
-                if coll_data and coll_data.get("ids"):
-                    c_ids = coll_data["ids"]
-                    c_docs = coll_data["documents"]
-                    c_metas = coll_data["metadatas"]
-                    raw_chunks = [
-                        {
-                            "chunk_id": c_ids[i],
-                            "text": c_docs[i],
-                            "metadata": c_metas[i] if c_metas else {},
-                        }
-                        for i in range(len(c_ids))
-                    ]
-                    self.index_chunks(raw_chunks)
-            except Exception:
-                pass
+        self._ensure_loaded()
 
         bm25_results = self.bm25_search(query=expand_query(query), n_results=n_results * 2)
 

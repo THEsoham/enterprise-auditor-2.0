@@ -11,6 +11,23 @@ DEFINED_ROLE = re.compile(
 )
 
 
+def keyword_pattern(keywords: list[str]) -> re.Pattern | None:
+    """
+    One case-insensitive regex that matches any keyword as a whole word or phrase.
+    "*" at the end of a word allows any ending ("indemn*"), "?" allows one character
+    ("licen?e" matches licence and license), and spaces match any whitespace.
+    """
+    parts = []
+    for keyword in keywords:
+        words = []
+        for word in keyword.strip().split():
+            open_end = word.endswith("*")
+            body = re.escape(word.rstrip("*")).replace(r"\?", r"\w")
+            words.append(body + (r"\w*" if open_end else ""))
+        parts.append(r"\b" + r"\s+".join(words) + r"\b")
+    return re.compile("|".join(parts), re.IGNORECASE) if parts else None
+
+
 class AuditProbe(BaseModel):
     probe_id: str
     category: str
@@ -19,6 +36,8 @@ class AuditProbe(BaseModel):
     priority: str = "high"  # critical, high, medium
     expected_type: str = "risk_or_protection"
     target_sections: list[str] = Field(default_factory=list)
+    # Rephrasings searched alongside the question, to find clauses worded differently
+    search_queries: list[str] = Field(default_factory=list)
 
 
 class AuditPlan(BaseModel):
@@ -114,29 +133,39 @@ class AuditPlanner:
 
     def detect_sections(self, chunks: list[dict]) -> list[str]:
         """Extract detected section titles from chunk metadata or text."""
-        sections = set()
+        sections: list[str] = []
         for c in chunks:
             if isinstance(c, dict):
                 sec = c.get("section") or c.get("metadata", {}).get("section")
             else:
                 sec = getattr(c, "section", None)
 
-            if sec:
-                sections.add(sec.strip())
+            # Keep the order the sections appear in the contract
+            if sec and sec.strip() not in sections:
+                sections.append(sec.strip())
 
-        return sorted(list(sections))
+        return sections
 
-    # Generic probe templates that adapt to any document structure
+    # Probe templates. Keywords are matched as whole words, case-insensitively:
+    # "indemn*" matches indemnity / indemnify / indemnification, "cap" never matches "capacity".
+    # - keywords: decide whether a section heading or the contract text covers the topic
+    # - heading_keywords: extra words that only count in a section heading ("TERM", "DATA ...")
+    # - query_template: the neutral question the Auditor answers
+    # - search_queries: rephrasings searched alongside the question, to catch other wording
     GENERIC_PROBE_TEMPLATES = [
         {
             "probe_id": "probe-termination",
             "category": "termination",
             "target_area": "Termination & Asymmetry",
-            "keywords": ["terminat", "cancel", "exit", "convenience"],
+            "keywords": ["terminat*", "cancel*", "for convenience", "early exit"],
             "query_template": (
-                "What are the termination rights and notice periods for each party? "
-                "Are the rights and notice periods asymmetric between the parties?"
+                "Describe each party's termination rights: on what grounds each side may end the contract, "
+                "the notice periods, and what happens on termination. Are these rights balanced for the Customer?"
             ),
+            "search_queries": [
+                "right to terminate for convenience notice period",
+                "termination for breach cure period effect of termination",
+            ],
             "priority": "critical",
             "expected_type": "deal_breaker",
         },
@@ -144,11 +173,15 @@ class AuditPlanner:
             "probe_id": "probe-liability",
             "category": "liability",
             "target_area": "Limitation of Liability",
-            "keywords": ["liabilit", "damages", "cap", "aggregate"],
+            "keywords": ["liabilit*", "damages", "consequential", "capped"],
             "query_template": (
-                "What is the aggregate liability cap? How many months of fees does it cover, "
-                "and does it leave one party under-protected?"
+                "How is each party's liability limited? State any cap and how it is calculated, the excluded "
+                "types of damages, and any exceptions to the cap, and assess what this means for the Customer."
             ),
+            "search_queries": [
+                "aggregate liability shall not exceed fees paid",
+                "exclusion of indirect consequential damages exceptions to the cap",
+            ],
             "priority": "critical",
             "expected_type": "deal_breaker",
         },
@@ -156,11 +189,19 @@ class AuditPlanner:
             "probe_id": "probe-data-retention",
             "category": "data_security",
             "target_area": "Data Retention & Backup",
-            "keywords": ["data", "backup", "retention", "deletion", "destroy"],
+            "keywords": [
+                "customer data", "personal data", "data retention", "retain*", "retention",
+                "backup*", "delet*", "destr*", "return of data",
+            ],
+            "heading_keywords": ["data"],
             "query_template": (
-                "What happens to data after deletion or contract termination? "
-                "How long may data be retained in backups?"
+                "What happens to the Customer's data during the contract and after it ends: how long may it be "
+                "retained (including backups), and must it be returned, deleted or certified as destroyed?"
             ),
+            "search_queries": [
+                "retain customer data in backups after termination",
+                "return or delete customer data certification of destruction",
+            ],
             "priority": "high",
             "expected_type": "watch_out",
         },
@@ -168,11 +209,15 @@ class AuditPlanner:
             "probe_id": "probe-subcontractor",
             "category": "data_security",
             "target_area": "Subcontractor Accountability",
-            "keywords": ["subcontract", "third party", "third-party", "sub-process"],
+            "keywords": ["subcontract*", "sub-contract*", "sub-processor*", "subprocessor*", "third party", "third-party"],
             "query_template": (
-                "Is a party responsible for the acts and omissions of its subcontractors? "
-                "Is this a protection for the other party?"
+                "May the Provider use subcontractors or sub-processors, with what notice or approval, and does "
+                "the Provider stay responsible for their acts and omissions?"
             ),
+            "search_queries": [
+                "provider remains responsible for acts and omissions of subcontractors",
+                "notice or consent before engaging new sub-processors",
+            ],
             "priority": "high",
             "expected_type": "protection",
         },
@@ -180,11 +225,16 @@ class AuditPlanner:
             "probe_id": "probe-renewal",
             "category": "term_renewal",
             "target_area": "Term & Automatic Renewal",
-            "keywords": ["renew", "auto-renew", "term", "expir"],
+            "keywords": ["renew*", "auto-renew*", "automatic renewal", "initial term", "renewal term", "expir*"],
+            "heading_keywords": ["term"],
             "query_template": (
-                "Does the contract automatically renew? What is the non-renewal notice period "
-                "required to prevent automatic renewal?"
+                "What is the contract term? Does it renew automatically, and how much notice must the Customer "
+                "give to stop a renewal?"
             ),
+            "search_queries": [
+                "automatically renew for successive periods unless notice of non-renewal",
+                "initial term commencing on the effective date",
+            ],
             "priority": "high",
             "expected_type": "watch_out",
         },
@@ -192,11 +242,15 @@ class AuditPlanner:
             "probe_id": "probe-audit-rights",
             "category": "audit_compliance",
             "target_area": "Audit Rights & Verification",
-            "keywords": ["audit", "inspect", "verification", "compliance"],
+            "keywords": ["audit*", "inspect*", "books and records", "soc 2", "soc2"],
             "query_template": (
-                "What are the audit or inspection rights? How much advance notice is required "
-                "and can a party substitute third-party reports?"
+                "What rights does the Customer have to audit or inspect the Provider: how often, with how much "
+                "notice, and can the Provider replace an audit with third-party reports?"
             ),
+            "search_queries": [
+                "customer may audit provider upon prior written notice",
+                "third-party audit report SOC 2 in lieu of audit",
+            ],
             "priority": "medium",
             "expected_type": "watch_out",
         },
@@ -204,11 +258,15 @@ class AuditPlanner:
             "probe_id": "probe-publicity",
             "category": "publicity",
             "target_area": "Publicity & Brand Rights",
-            "keywords": ["publicit", "logo", "marketing", "brand", "reference"],
+            "keywords": ["publicit*", "logo*", "marketing", "press release*", "trademark*", "trade mark*", "brand"],
             "query_template": (
-                "Can either party use the other's name or logo in marketing materials "
-                "without prior consent?"
+                "May either party use the other's name, logo or trademarks in marketing or announcements, and "
+                "is prior consent required?"
             ),
+            "search_queries": [
+                "use customer name and logo in marketing materials",
+                "press release requires prior written consent",
+            ],
             "priority": "medium",
             "expected_type": "watch_out",
         },
@@ -216,11 +274,15 @@ class AuditPlanner:
             "probe_id": "probe-ip-ownership",
             "category": "intellectual_property",
             "target_area": "IP & Data Ownership",
-            "keywords": ["intellectual property", "ownership", "license", "ip right"],
+            "keywords": ["intellectual property", "ownership", "licen?e*", "ip rights", "work product"],
             "query_template": (
-                "Who retains ownership of data and intellectual property? "
-                "What licenses are granted?"
+                "Who owns the Customer's data, the deliverables and any intellectual property created under the "
+                "contract, and what licences does each party grant the other?"
             ),
+            "search_queries": [
+                "customer retains all right title and interest in customer data",
+                "ownership of deliverables and work product license granted",
+            ],
             "priority": "high",
             "expected_type": "protection",
         },
@@ -228,11 +290,15 @@ class AuditPlanner:
             "probe_id": "probe-confidentiality",
             "category": "confidentiality",
             "target_area": "Confidentiality Obligations",
-            "keywords": ["confidential", "non-disclosure", "proprietary", "trade secret"],
+            "keywords": ["confidential*", "non-disclosure", "trade secret*", "proprietary"],
             "query_template": (
-                "Are confidentiality obligations bilateral and mutual? "
-                "What standard of care is required to protect confidential information?"
+                "Are the confidentiality obligations mutual? What standard of care applies, what is excluded, "
+                "and how long do the obligations last?"
             ),
+            "search_queries": [
+                "each party shall protect the other party's confidential information",
+                "confidentiality obligations survive termination for years",
+            ],
             "priority": "high",
             "expected_type": "protection",
         },
@@ -240,11 +306,15 @@ class AuditPlanner:
             "probe_id": "probe-indemnification",
             "category": "indemnification",
             "target_area": "Indemnification & Defense",
-            "keywords": ["indemnif", "defend", "hold harmless"],
+            "keywords": ["indemn*", "hold harmless", "defend*"],
             "query_template": (
-                "What are the indemnification obligations of each party? "
-                "Does either party defend the other against third-party claims?"
+                "What indemnities does each party give: for which third-party claims, is there a duty to defend, "
+                "and are the indemnities balanced for the Customer?"
             ),
+            "search_queries": [
+                "indemnify defend and hold harmless against third-party claims",
+                "intellectual property infringement indemnity",
+            ],
             "priority": "high",
             "expected_type": "protection",
         },
@@ -252,11 +322,16 @@ class AuditPlanner:
             "probe_id": "probe-payment",
             "category": "payment",
             "target_area": "Payment Terms & Penalties",
-            "keywords": ["payment", "invoice", "fee", "interest", "suspend"],
+            "keywords": ["payment*", "invoic*", "fees", "late fee*", "late payment*", "interest at", "suspend*"],
+            "heading_keywords": ["fee", "price*", "pricing", "charges"],
             "query_template": (
-                "What is the invoice payment period, what interest accrues on late payments, "
-                "and under what conditions can services be suspended?"
+                "What are the payment terms: when invoices are due, what interest or fees apply to late payment, "
+                "and may the Provider suspend services or raise prices?"
             ),
+            "search_queries": [
+                "invoices payable within days interest on late payments",
+                "suspend services for non-payment price increase",
+            ],
             "priority": "medium",
             "expected_type": "watch_out",
         },
@@ -264,11 +339,15 @@ class AuditPlanner:
             "probe_id": "probe-non-solicitation",
             "category": "restrictive_covenants",
             "target_area": "Non-Solicitation / Restrictive Covenants",
-            "keywords": ["non-solicitation", "non-compete", "restrictive", "covenant"],
+            "keywords": ["non-solicit*", "solicit*", "non-compet*", "no-hire", "restrictive covenant*"],
             "query_template": (
-                "Are there non-solicitation or restrictive covenant provisions, and how long "
-                "do they last after the contract ends?"
+                "Are there non-solicitation, no-hire or non-compete restrictions? Who do they bind, how long do "
+                "they last after the contract ends, and are they balanced?"
             ),
+            "search_queries": [
+                "shall not solicit or hire employees during the term and for months thereafter",
+                "non-compete restrictive covenant",
+            ],
             "priority": "medium",
             "expected_type": "watch_out",
         },
@@ -280,11 +359,15 @@ class AuditPlanner:
             "probe_id": "probe-goods-warranty",
             "category": "warranties",
             "target_area": "Warranties & 'As Is' Sale",
-            "keywords": ["warrant", "as is", "as-is", "merchantab", "condition"],
+            "keywords": ["warrant*", "as is", "as-is", "merchantab*", "fitness for a particular purpose"],
             "query_template": (
-                "Does the seller give any warranty about the condition of the goods, or are they sold 'as is' "
-                "with warranties disclaimed? What can the buyer do if hidden defects appear after delivery?"
+                "Does the Seller give any warranty about the condition of the goods, or are they sold 'as is' "
+                "with warranties disclaimed? What can the Buyer do if hidden defects appear after delivery?"
             ),
+            "search_queries": [
+                "sold as is without any warranty express or implied",
+                "seller warrants the goods are free from defects",
+            ],
             "priority": "critical",
             "expected_type": "deal_breaker",
         },
@@ -292,11 +375,15 @@ class AuditPlanner:
             "probe_id": "probe-goods-risk-of-loss",
             "category": "delivery",
             "target_area": "Delivery & Risk of Loss",
-            "keywords": ["deliver", "risk of loss", "possession"],
+            "keywords": ["deliver*", "risk of loss", "possession"],
             "query_template": (
-                "When does risk of loss pass to the buyer, and what happens if the goods are damaged, or the buyer "
-                "or seller misses the delivery date?"
+                "When does risk of loss pass to the Buyer, and what happens if the goods are damaged, or the "
+                "Buyer or Seller misses the delivery date?"
             ),
+            "search_queries": [
+                "risk of loss passes to buyer upon delivery",
+                "delivery date failure to deliver",
+            ],
             "priority": "high",
             "expected_type": "watch_out",
         },
@@ -304,11 +391,15 @@ class AuditPlanner:
             "probe_id": "probe-goods-payment",
             "category": "payment",
             "target_area": "Payment, Deposit & Refunds",
-            "keywords": ["purchase price", "payment", "down-payment", "down payment", "deposit"],
+            "keywords": ["purchase price", "payment*", "down-payment", "down payment", "deposit*", "refund*"],
             "query_template": (
-                "How and when must the buyer pay, is any money due before delivery, and is it refundable if the "
-                "seller does not deliver?"
+                "How and when must the Buyer pay, is any money due before delivery, and is it refundable if the "
+                "Seller does not deliver?"
             ),
+            "search_queries": [
+                "purchase price payable deposit on signing",
+                "deposit refundable if seller fails to deliver",
+            ],
             "priority": "high",
             "expected_type": "watch_out",
         },
@@ -316,11 +407,16 @@ class AuditPlanner:
             "probe_id": "probe-goods-title",
             "category": "title",
             "target_area": "Title & Liens",
-            "keywords": ["title", "lien", "encumbr", "registration"],
+            "keywords": ["clear title", "title to", "title passes", "lien*", "encumbr*"],
+            "heading_keywords": ["title"],
             "query_template": (
-                "When does title pass to the buyer, and does the seller promise the goods are free of liens, "
+                "When does title pass to the Buyer, and does the Seller promise the goods are free of liens, "
                 "loans or other claims?"
             ),
+            "search_queries": [
+                "title passes to buyer free and clear of all liens",
+                "seller warrants good and marketable title",
+            ],
             "priority": "high",
             "expected_type": "watch_out",
         },
@@ -328,11 +424,15 @@ class AuditPlanner:
             "probe_id": "probe-goods-insurance",
             "category": "insurance",
             "target_area": "Insurance, Registration & Handover",
-            "keywords": ["insurance", "registration", "plates", "tags"],
+            "keywords": ["insur*", "registration", "plates", "tags"],
             "query_template": (
-                "What happens to insurance, registration, plates or tags at handover, and is the buyer left "
+                "What happens to insurance, registration, plates or tags at handover, and is the Buyer left "
                 "uninsured at any point?"
             ),
+            "search_queries": [
+                "buyer responsible for insurance from delivery",
+                "transfer of registration and license plates",
+            ],
             "priority": "medium",
             "expected_type": "watch_out",
         },
@@ -352,13 +452,26 @@ class AuditPlanner:
             templates.extend(getattr(self, entry) if entry.isupper() else [generic[entry]])
         return templates
 
+    @staticmethod
+    def _heading_pattern(template: dict) -> re.Pattern | None:
+        return keyword_pattern(template["keywords"] + template.get("heading_keywords", []))
+
     def _match_section_to_probe(self, section_name: str, templates: list[dict] | None = None) -> str | None:
-        """Try to match a detected section to a probe template by keywords."""
-        sec_lower = section_name.lower()
+        """The first probe whose keywords appear in this section heading, as whole words."""
+        matches = self._match_section_to_probes(section_name, templates)
+        return matches[0] if matches else None
+
+    def _match_section_to_probes(self, section_name: str, templates: list[dict] | None = None) -> list[str]:
+        """
+        Every probe whose keywords appear in this section heading, as whole words.
+        "LIABILITY AND INDEMNITY" feeds both the liability and the indemnity probe.
+        """
+        matched = []
         for template in templates if templates is not None else self.GENERIC_PROBE_TEMPLATES:
-            if any(kw in sec_lower for kw in template["keywords"]):
-                return template["probe_id"]
-        return None
+            pattern = self._heading_pattern(template)
+            if pattern and pattern.search(section_name):
+                matched.append(template["probe_id"])
+        return matched
 
     def _build_probe_query(
         self, template: dict, section_name: str | None = None, parties: dict | None = None
@@ -378,6 +491,13 @@ class AuditPlanner:
             return f"Under '{section_name}': {base_query}"
         return base_query
 
+    @staticmethod
+    def _sections_label(sections: list[str]) -> str | None:
+        """'A' or 'A' and 'B', for the question's section prefix."""
+        if not sections:
+            return None
+        return "' and '".join(sections[:3])
+
     def create_plan(
         self,
         chunks: list[dict],
@@ -393,52 +513,33 @@ class AuditPlanner:
         detected_sections = self.detect_sections(chunks)
         templates = self.templates_for(contract_type)
 
-        # Map detected sections to probe templates
-        section_probe_map: dict[str, str | None] = {}
-        matched_probe_ids: set[str] = set()
+        # Map detected sections to probe templates: a probe can use several sections,
+        # and one section can feed several probes. Sections stay in document order.
+        sections_for: dict[str, list[str]] = {}
         for sec in detected_sections:
-            probe_id = self._match_section_to_probe(sec, templates)
-            if probe_id:
-                section_probe_map[sec] = probe_id
-                matched_probe_ids.add(probe_id)
+            for probe_id in self._match_section_to_probes(sec, templates):
+                sections_for.setdefault(probe_id, []).append(sec)
 
-        # Build a lookup of templates by probe_id
-        template_by_id = {t["probe_id"]: t for t in templates}
-
+        combined_text = " ".join(c.get("text", "") for c in chunks)
         probes = []
-        used_probe_ids: set[str] = set()
 
-        # First: create section-grounded probes for detected sections
-        for sec, probe_id in section_probe_map.items():
-            if probe_id and probe_id not in used_probe_ids:
-                template = template_by_id[probe_id]
-                probes.append(AuditProbe(
-                    probe_id=template["probe_id"],
-                    category=template["category"],
-                    target_area=template["target_area"],
-                    query=self._build_probe_query(template, section_name=sec, parties=parties),
-                    priority=template["priority"],
-                    expected_type=template["expected_type"],
-                    target_sections=[sec],
-                ))
-                used_probe_ids.add(probe_id)
-
-        # Second: add generic probes for areas not covered by detected sections
         for template in templates:
-            if template["probe_id"] not in used_probe_ids:
-                # Check if any chunk text mentions this topic at all
-                combined_text = " ".join(c.get("text", "") for c in chunks).lower()
-                if any(kw in combined_text for kw in template["keywords"]):
-                    probes.append(AuditProbe(
-                        probe_id=template["probe_id"],
-                        category=template["category"],
-                        target_area=template["target_area"],
-                        query=self._build_probe_query(template, parties=parties),
-                        priority=template["priority"],
-                        expected_type=template["expected_type"],
-                        target_sections=[],
-                    ))
-                    used_probe_ids.add(template["probe_id"])
+            sections = sections_for.get(template["probe_id"], [])
+            # Without a matching heading, the topic must still be in the text, as whole words
+            if not sections:
+                pattern = keyword_pattern(template["keywords"])
+                if not pattern or not pattern.search(combined_text):
+                    continue
+            probes.append(AuditProbe(
+                probe_id=template["probe_id"],
+                category=template["category"],
+                target_area=template["target_area"],
+                query=self._build_probe_query(template, section_name=self._sections_label(sections), parties=parties),
+                priority=template["priority"],
+                expected_type=template["expected_type"],
+                target_sections=sections,
+                search_queries=template.get("search_queries", []),
+            ))
 
         # Fallback safeguard: if no probes matched, include core generic probes so any document is audited
         if not probes and contract_type != "not_a_contract":
@@ -451,6 +552,7 @@ class AuditPlanner:
                     priority=template["priority"],
                     expected_type=template["expected_type"],
                     target_sections=[],
+                    search_queries=template.get("search_queries", []),
                 ))
 
         # Sort by priority: critical > high > medium
