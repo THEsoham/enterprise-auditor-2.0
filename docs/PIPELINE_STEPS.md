@@ -1,0 +1,107 @@
+# Enterprise Auditor 2.0: what happens to an uploaded contract
+
+The audit runs in 10 steps (0–9), in `app/pipeline/audit_pipeline.py`.
+Only steps 4 and 8 call an AI model; the others are rules written in code.
+
+| Step | What it does | AI? |
+|---|---|---|
+| Upload | Check and convert the file | No |
+| 0 | Clear the previous contract's index | No |
+| 1 | Read the PDF text | No |
+| 2 | Read tables | No |
+| 3 | Split into chunks | No |
+| 4 | Build the search index | **Yes**: embeddings (+ optional labels) |
+| 5 | Plan the audit, find the parties | No |
+| 6 | Check for missing protections | No |
+| 7 | Extract deadlines and duties | No |
+| 8 | AI debate on each question | **Yes**: Auditor, Verifier, reranker |
+| 9 | Score, map and memo | No |
+
+---
+
+## Upload (`app/main.py`, `/api/upload`)
+- Accepts PDF, DOCX, TXT, MD. Limits: 50 MB, 150 PDF pages, ~150 pages of text.
+- Rejects fake, empty and scanned (image-only) PDFs with a clear message.
+- DOCX, TXT and MD are converted to a PDF first; DOCX tables are read from the original file.
+- The same file uploaded again reuses its saved audit (instant), unless the pipeline version changed.
+
+## Step 0: Clear the old index
+The search index holds one contract at a time, so the previous contract is removed.
+
+## Step 1: Read the PDF (`app/ingestion/pdf_loader.py`, PyMuPDF)
+- Text page by page; typeset ligatures ("ﬁ" → "fi") are turned back into plain letters.
+- Running headers and footers are removed by their position on the page.
+- Struck-through text, form fields and reviewer comments are noted separately.
+- Scanned pages are read with OCR when Tesseract is installed.
+
+## Step 2: Read tables (`app/ingestion/table_extractor.py`, `table_text.py`)
+- Ruled tables are read with PyMuPDF; a row carried over to the next page is kept.
+- Each table is written back into the text as Markdown rows (`| Item | Fee |`), so the AI
+  sees which number belongs to which item.
+
+## Step 3: Split into chunks (`app/chunking/semantic_chunker.py`)
+- Section-aware: chunks follow the contract's numbered clauses, so a chunk keeps its
+  clause number and heading.
+- Each chunk keeps its page number for citations.
+
+## Step 4: Build the search index (`app/retrieval/`), **AI used**
+- **BM25** keyword search (written in code, k1 = 1.5, b = 0.75).
+- **Embeddings**: OpenAI `text-embedding-3-small`, stored in **ChromaDB** (vector search).
+- Optional: `gpt-4o-mini` writes a short label for each chunk (off by default, `CONTEXTUAL_CHUNKS`).
+
+## Step 5: Plan the audit (`app/auditing/audit_planner.py`, `contract_profile.py`)
+- Finds the parties and their roles (Customer / Provider), the contract type, the effective
+  date, and whether it is an unfilled template or not a contract at all.
+- Picks up to 16 questions ("probes"): termination, liability, data retention, subcontracting,
+  renewal, audit rights, service levels, publicity, IP, confidentiality, indemnification,
+  payment, non-solicitation (sale-of-goods contracts get their own set).
+- A topic that does not appear in the contract at all is reported as "not found" without
+  asking the AI.
+
+## Step 6: Missing protections (`app/auditing/missing_clauses.py`)
+Rule-based checklist of 11 protections (disaster recovery, breach-notice window, data deletion,
+subprocessor notice, price-increase cap, ...), each marked PRESENT, VAGUE or MISSING.
+
+## Step 7: Deadlines and duties (`app/auditing/obligation_extractor.py`)
+Finds every time limit ("within 30 days"), who it applies to, and whether it is a duty or a right.
+
+## Step 8: AI debate on each question (`app/debate/debate_graph.py`, LangGraph), **AI used**
+For each question, up to 4 at a time:
+
+1. **Retrieve** the relevant clauses: BM25 + vector search merged with **Reciprocal Rank
+   Fusion** (k = 60), then a **reranker** (Cohere, fastembed, or `gpt-4o-mini`). Small contracts
+   (under 30,000 tokens) are sent whole instead. Clause references ("see Section 4.3") are
+   followed, up to 2 hops.
+2. **Auditor**, OpenAI `gpt-4o-mini`: answers the question as a finding: risk or protection,
+   severity, plain-English summary, word-for-word quotes, clause balance.
+3. **Quote check** (code, not AI): every quote must appear word for word in the contract;
+   a partly changed quote keeps only its exact sentences.
+4. **Verifier**, Google Gemini (`gemini-3.8-flash`, then `3.6-flash`, then `3.5-flash-lite`;
+   OpenAI `gpt-4o` if all fail): checks the finding against the text and gives a verdict:
+   ACCEPTED, CORRECTED, AMBIGUOUS, REJECTED or UNSUPPORTED. Per-minute rate limits are
+   retried; a model out of daily quota is skipped until it resets.
+5. **Rebuttal**: if the verdict is CORRECTED or AMBIGUOUS, the Auditor revises its finding and
+   the Verifier checks again (2 rounds by default, `MAX_DEBATE_ROUNDS`).
+
+### AI settings used in this step
+| Setting | Value | Why |
+|---|---|---|
+| Temperature | 0 (every call) | Same contract, same answer (nearly) |
+| Output format | JSON only (`response_format: json_object` / `application/json`) | Code reads the fields directly |
+| Prompts | System prompt with fixed rules + user prompt with question and contract text | Rules stay the same for every question |
+| Two providers | OpenAI audits, Gemini verifies | A model never checks its own work |
+| Timeouts | 20–30 s per call | A slow model fails over instead of freezing the upload |
+| Not set | `max_tokens`, `seed`, `top_p` | Provider defaults |
+
+## Step 9: Score, map and memo (`app/scoring/`, `app/graph/`, `app/reports/`)
+- Each finding gets a bucket: **deal-breaker**, **watch-out** or **protection** (code rules;
+  a mutual or reciprocal clause cannot become a deal-breaker for being one-sided).
+- **Health score**: 100 − 8 per deal-breaker − 3 per watch-out − 1 to 5 per missing
+  protection (max −20) + 2.5 per protection (max +15). Rating: 85+ Strong, 65+ Moderate,
+  45+ High Risk, below 45 Critical.
+- A knowledge graph of parties, clauses and risks, the signature status, and a Markdown
+  memo for download.
+
+## After the audit: AI Debate tab (`/api/debate`)
+The user can ask any question about the contract on screen; it runs the same step 8 loop
+(Auditor → quote check → Verifier → rebuttal) on that contract.
