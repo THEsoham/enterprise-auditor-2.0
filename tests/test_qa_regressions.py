@@ -393,3 +393,23 @@ def test_a_mutual_clause_is_never_a_deal_breaker_for_being_one_sided():
     assert scorer.classify_bucket(mutual, "ACCEPTED", "high", 80) == "watch_out"
     # One quote binding only one side is enough to keep the escalation
     assert scorer.classify_bucket(one_sided, "ACCEPTED", "high", 80) == "deal_breaker"
+
+
+def test_indemnities_given_by_both_sides_are_not_a_deal_breaker():
+    # Sample contract 8.1/8.2: each side covers the claims it controls. The AI called it
+    # "asymmetric" every run; Northwind 10.1, where only the Customer indemnifies, stays one.
+    from app.scoring.risk_scorer import RiskScorer
+
+    base = {"category": "indemnification", "finding_type": "risk",
+            "title": "Asymmetric indemnification obligations favoring the Provider",
+            "clause_balance": {"is_asymmetric": True}}
+    reciprocal = {**base, "evidence": [
+        {"quote": "Provider shall defend Customer against a third-party claim alleging that the Services infringe"},
+        {"quote": "Customer shall defend Provider against third-party claims arising from Customer Data"},
+    ]}
+    one_way = {**base, "evidence": [
+        {"quote": "Customer shall indemnify, defend and hold harmless Provider from any and all claims"},
+    ]}
+    scorer = RiskScorer()
+    assert scorer.classify_bucket(reciprocal, "ACCEPTED", "high", 80) == "watch_out"
+    assert scorer.classify_bucket(one_way, "ACCEPTED", "high", 80) == "deal_breaker"

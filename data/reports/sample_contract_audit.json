@@ -8,27 +8,27 @@
     "provider_role": "Provider"
   },
   "health": {
-    "health_score": 50.5,
+    "health_score": 50.0,
     "rating": "High Risk",
-    "headline": "Health Score: 50.5/100 (High Risk) — 2 Deal-Breakers, 7 Watch Out, 3 Protections",
-    "deal_breakers_count": 2,
-    "watch_out_count": 7,
-    "protections_count": 3,
+    "headline": "Health Score: 50.0/100 (High Risk) — 1 Deal-Breakers, 9 Watch Out, 2 Protections",
+    "deal_breakers_count": 1,
+    "watch_out_count": 9,
+    "protections_count": 2,
     "missing_protections_count": 8,
     "warnings": [],
     "deal_breakers": [
       {
-        "title": "Provider can terminate for convenience on 15 days' notice; Customer must wait 60 days after 12 months",
+        "title": "Provider can terminate for convenience with short notice; Customer's termination rights are limited",
         "category": "termination",
-        "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may terminate for convenience only after the first 12 months of the Term and upon 60 days' written notice.",
-        "plain_english": "The provider can leave with just two weeks' notice, but you have to wait a year and give two months' notice to exit.",
-        "why_flagged": "The imbalance in termination rights could leave the Customer vulnerable to sudden service loss.",
-        "suggested_negotiation": "Either party may terminate this Agreement for convenience upon 60 days’ written notice after the first 12 months.",
+        "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may only terminate for convenience after the first 12 months of the Term and upon 60 days' written notice.",
+        "plain_english": "The provider can end the contract with just two weeks' notice, while you have to wait a year and give two months' notice to leave.",
+        "why_flagged": "Imbalance in termination rights could leave the Customer vulnerable to sudden contract termination.",
+        "suggested_negotiation": "Either party may terminate this Agreement for convenience upon 60 days' written notice after the first 12 months of the Term.",
         "clause_balance": {
           "is_asymmetric": true,
           "provider_terms": "Terminate for convenience with 15 days' notice",
           "customer_terms": "Terminate for convenience only after 12 months with 60 days' notice",
-          "asymmetry_summary": "Only the Provider can terminate for convenience with a much shorter notice period."
+          "asymmetry_summary": "Only the Provider can terminate at will with short notice."
         },
         "evidence": [
           {
@@ -49,54 +49,21 @@
         "severity": "high",
         "bucket": "deal_breaker",
         "confidence": 0.9
-      },
-      {
-        "title": "Asymmetric indemnification obligations favoring the Provider",
-        "category": "indemnification",
-        "claim": "The Provider must defend the Customer against third-party claims for intellectual property infringement, while the Customer must defend the Provider against claims arising from Customer Data or unlawful use of the Services.",
-        "plain_english": "The provider must defend you against claims about their service, but you have to defend them against claims related to your data.",
-        "why_flagged": "Imbalanced indemnification could expose the Customer to significant liability without reciprocal protection.",
-        "suggested_negotiation": "Both parties shall defend each other against third-party claims arising from their respective actions or data.",
-        "clause_balance": {
-          "is_asymmetric": true,
-          "provider_terms": "Defend Customer against IP claims",
-          "customer_terms": "Defend Provider against claims from Customer Data",
-          "asymmetry_summary": "Only the Customer must defend the Provider against claims related to its own data."
-        },
-        "evidence": [
-          {
-            "chunk_id": "chunk-0009",
-            "page": 3,
-            "section": "8. INDEMNIFICATION",
-            "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider.",
-            "grounded": true
-          },
-          {
-            "chunk_id": "chunk-0009",
-            "page": 3,
-            "section": "8. INDEMNIFICATION",
-            "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer.",
-            "grounded": true
-          }
-        ],
-        "severity": "high",
-        "bucket": "deal_breaker",
-        "confidence": 0.9
       }
     ],
     "watch_out": [
       {
         "title": "Provider's liability capped at fees paid in last three months; excludes indirect damages",
         "category": "limitation of liability",
-        "claim": "Each party's aggregate liability is limited to the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
+        "claim": "Each party's aggregate liability is capped at the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
         "plain_english": "If something goes wrong, the most you can recover is what you paid in the last three months, and you can't claim for lost profits or other indirect damages.",
-        "why_flagged": "The limitations significantly reduce the Customer's ability to recover losses, which could be critical in case of service failures.",
-        "suggested_negotiation": "Each party's aggregate liability shall not exceed the total fees paid by Customer during the twelve months preceding the event giving rise to the claim, and shall include liability for indirect damages.",
+        "why_flagged": "The liability cap and exclusions significantly limit the Customer's ability to recover losses.",
+        "suggested_negotiation": "Each party's aggregate liability shall not exceed the total fees paid by Customer during the twelve months preceding the event giving rise to the claim, and both parties shall be liable for indirect damages.",
         "clause_balance": {
-          "is_asymmetric": false,
-          "provider_terms": "Liability limited to fees paid in last three months; excludes indirect damages",
-          "customer_terms": "Liability limited to fees paid in last three months; excludes indirect damages",
-          "asymmetry_summary": ""
+          "is_asymmetric": true,
+          "provider_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+          "customer_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+          "asymmetry_summary": "Both parties have the same cap, but the exclusion of indirect damages disproportionately affects the Customer."
         },
         "evidence": [
           {
@@ -119,11 +86,11 @@
         "confidence": 0.9
       },
       {
-        "title": "Provider may retain backups for up to 180 days after deletion from production systems",
+        "title": "Provider may retain backups for 180 days after deletion from production systems",
         "category": "data retention",
         "claim": "The Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems.",
-        "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if not properly secured.",
-        "why_flagged": "Extended retention of data could lead to potential security risks.",
+        "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if that data is sensitive.",
+        "why_flagged": "Extended data retention could expose the Customer to risks if backups are not properly secured.",
         "suggested_negotiation": "Provider may retain backup copies of Customer Data for no more than 30 days after deletion from production systems.",
         "clause_balance": {
           "is_asymmetric": false,
@@ -149,7 +116,7 @@
         "category": "term and renewal",
         "claim": "The initial term is 24 months, and the Agreement automatically renews for successive 12-month periods unless either Party gives written notice of non-renewal at least 90 days before expiration.",
         "plain_english": "The contract lasts for 24 months and will keep renewing every year unless you tell the provider 90 days in advance that you want to stop it.",
-        "why_flagged": "The automatic renewal could lead to unexpected long-term commitments.",
+        "why_flagged": "The long notice period for non-renewal could trap the Customer in an unwanted extension of the contract.",
         "suggested_negotiation": "Either Party may terminate this Agreement by providing written notice of non-renewal at least 30 days before expiration.",
         "clause_balance": {
           "is_asymmetric": false,
@@ -171,17 +138,76 @@
         "confidence": 0.9
       },
       {
+        "title": "Confidentiality obligations are mutual but limited in scope",
+        "category": "confidentiality",
+        "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care, but the confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known or becomes public without breach.",
+        "plain_english": "Both sides must keep each other's confidential information safe, but there are loopholes that could let the Provider share your information without penalty.",
+        "why_flagged": "The exclusions in confidentiality could undermine the Customer's protection of sensitive information.",
+        "suggested_negotiation": "The confidentiality obligations shall apply without exclusions for information that is publicly known or independently developed.",
+        "clause_balance": {
+          "is_asymmetric": true,
+          "provider_terms": "Ability to disclose information if it is already known or public",
+          "customer_terms": "Must protect Provider's confidential information",
+          "asymmetry_summary": "The Provider has more leeway to disclose information than the Customer."
+        },
+        "evidence": [
+          {
+            "chunk_id": "chunk-0006",
+            "page": 2,
+            "section": "5. CONFIDENTIALITY",
+            "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
+            "grounded": true
+          },
+          {
+            "chunk_id": "chunk-0006",
+            "page": 2,
+            "section": "5. CONFIDENTIALITY",
+            "quote": "The confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known, becomes public without breach, is independently developed, or is lawfully received from a third party without a duty of confidentiality.",
+            "grounded": true
+          }
+        ],
+        "severity": "medium",
+        "bucket": "watch_out",
+        "confidence": 0.85
+      },
+      {
+        "title": "Customer must defend Provider against claims from Customer Data",
+        "category": "indemnification",
+        "claim": "Customer must defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, while Provider only defends Customer against claims related to the Services' infringement of third-party rights.",
+        "plain_english": "You have to defend the provider if there are claims related to your data, but the provider only has to defend you if their service infringes someone else's rights.",
+        "why_flagged": "This creates an imbalance where the Customer bears more risk in indemnification.",
+        "suggested_negotiation": "Both parties shall defend each other against third-party claims arising from their respective data and services.",
+        "clause_balance": {
+          "is_asymmetric": true,
+          "provider_terms": "Provider is defended against claims related to the Services' infringement",
+          "customer_terms": "Customer must defend Provider against claims from Customer Data",
+          "asymmetry_summary": "Only the Customer has a duty to defend the Provider against claims."
+        },
+        "evidence": [
+          {
+            "chunk_id": "chunk-0009",
+            "page": 3,
+            "section": "8. INDEMNIFICATION",
+            "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer.",
+            "grounded": true
+          }
+        ],
+        "severity": "medium",
+        "bucket": "watch_out",
+        "confidence": 0.85
+      },
+      {
         "title": "Customer can audit once a year with 20 days' notice; Provider can substitute with third-party reports",
         "category": "audit rights",
         "claim": "Customer may audit Provider's compliance with security obligations no more than once per calendar year and upon 20 business days' prior written notice. Provider may satisfy the request by providing an independent third-party security report.",
-        "plain_english": "You can only audit the provider once a year with 20 days' notice, and they can use third-party reports instead of letting you inspect directly.",
+        "plain_english": "You can only check on the Provider's security once a year with 20 days' notice, and they can use third-party reports instead of letting you audit directly.",
         "why_flagged": "Limited audit rights could hinder the Customer's ability to ensure compliance and security.",
-        "suggested_negotiation": "Customer may audit Provider's compliance with security obligations no more than twice per calendar year with 10 business days' prior written notice, and Provider must allow direct audits.",
+        "suggested_negotiation": "Customer may audit Provider's compliance with security obligations no more than twice per calendar year with 10 business days' prior written notice.",
         "clause_balance": {
           "is_asymmetric": true,
           "provider_terms": "Can substitute audits with third-party reports",
           "customer_terms": "Can audit once a year with 20 days' notice",
-          "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, while the Customer's audit frequency is restricted."
+          "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, reducing the Customer's direct oversight."
         },
         "evidence": [
           {
@@ -202,7 +228,7 @@
         "claim": "The Provider may identify Customer by name and logo as a customer in Provider’s website, presentations, and marketing materials without obtaining additional approval from Customer.",
         "plain_english": "The provider can use your name and logo in their marketing without asking you first, which could be risky.",
         "why_flagged": "This could lead to the provider misrepresenting your brand or using it in ways you might not approve of.",
-        "suggested_negotiation": "Both parties must obtain prior written consent before using each other's names, logos, or trademarks in any marketing materials.",
+        "suggested_negotiation": "Both parties must obtain prior written consent before using the other party's name, logo, or trademarks in any marketing materials.",
         "clause_balance": {
           "is_asymmetric": true,
           "provider_terms": "Right to use Customer's name and logo without consent",
@@ -225,10 +251,10 @@
       {
         "title": "Provider may suspend services for late payment; interest on overdue amounts",
         "category": "payment terms",
-        "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing Customer with at least 7 days’ written notice.",
-        "plain_english": "If you don't pay your invoice within 30 days, the provider can suspend your access after giving you a week's notice, and you'll also owe interest on late payments.",
-        "why_flagged": "The ability to suspend services for late payment poses a significant risk to the Customer's operations.",
-        "suggested_negotiation": "Provider may suspend access for invoices more than 30 days overdue after providing Customer with at least 14 days’ written notice.",
+        "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing at least 7 days' written notice.",
+        "plain_english": "If you don't pay your invoice within 30 days, the provider can charge interest and suspend your access if it's more than 15 days late.",
+        "why_flagged": "Service suspension for late payment could significantly impact the Customer's operations.",
+        "suggested_negotiation": "Provider may not suspend services for late payment unless invoices are more than 30 days overdue.",
         "clause_balance": {
           "is_asymmetric": true,
           "provider_terms": "Right to suspend services for late payment",
@@ -251,29 +277,29 @@
             "grounded": true
           }
         ],
-        "severity": "high",
+        "severity": "medium",
         "bucket": "watch_out",
         "confidence": 0.9
       },
       {
         "title": "Customer cannot solicit Provider's employees for 24 months after contract ends",
         "category": "non-solicitation",
-        "claim": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
-        "plain_english": "You can't hire any of the provider's key employees for two years after the contract ends.",
+        "claim": "The Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services during the Term and for 24 months thereafter.",
+        "plain_english": "You can't hire any of the Provider's key employees for two years after the contract ends.",
         "why_flagged": "This restriction could hinder the Customer's ability to hire skilled employees.",
-        "suggested_negotiation": "The Customer shall not solicit Provider's employees for a period of 12 months after the contract ends.",
+        "suggested_negotiation": "Customer shall not solicit Provider's employees for a period of 12 months after the contract ends.",
         "clause_balance": {
           "is_asymmetric": true,
           "provider_terms": "",
-          "customer_terms": "Cannot solicit Provider's employees for 24 months after contract ends",
-          "asymmetry_summary": "Only the Customer is restricted from hiring, with no corresponding obligation on the Provider."
+          "customer_terms": "Cannot solicit Provider's employees for 24 months",
+          "asymmetry_summary": "Only the Customer is restricted from soliciting employees, while the Provider has no similar obligation."
         },
         "evidence": [
           {
             "chunk_id": "chunk-0012",
             "page": 3,
             "section": "11. NON-SOLICITATION",
-            "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
+            "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees.",
             "grounded": true
           }
         ],
@@ -287,7 +313,7 @@
         "title": "Provider may use subcontractors but remains responsible for their acts and omissions",
         "category": "subcontracting",
         "claim": "Provider may use subcontractors to process Customer Data and remains responsible for the acts and omissions of its subcontractors to the same extent as if those acts or omissions were performed by Provider.",
-        "plain_english": "The provider can hire subcontractors, but if they make mistakes, the provider is still responsible.",
+        "plain_english": "The provider can hire subcontractors, but they are still responsible for their mistakes.",
         "why_flagged": "This clause ensures that the Customer has recourse if subcontractors fail to meet obligations.",
         "suggested_negotiation": "Keep this clause unchanged.",
         "clause_balance": {
@@ -310,7 +336,7 @@
         "confidence": 0.85
       },
       {
-        "title": "Customer retains ownership of its data; Provider retains ownership of its services and technology",
+        "title": "Customer retains ownership of Customer Data; Provider retains ownership of Services and technology",
         "category": "intellectual property",
         "claim": "The Customer retains all right, title, and interest in Customer Data, while the Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology.",
         "plain_english": "You own your data, while the provider owns the software and technology they use.",
@@ -318,7 +344,7 @@
         "suggested_negotiation": "Keep this clause unchanged.",
         "clause_balance": {
           "is_asymmetric": false,
-          "provider_terms": "Ownership of Services and Provider-developed technology",
+          "provider_terms": "Ownership of Services and technology",
           "customer_terms": "Ownership of Customer Data",
           "asymmetry_summary": ""
         },
@@ -334,76 +360,50 @@
         "severity": "low",
         "bucket": "protection",
         "confidence": 0.9
-      },
-      {
-        "title": "Confidentiality obligations bind both parties equally",
-        "category": "confidentiality",
-        "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
-        "plain_english": "Both you and the provider must keep each other's confidential information safe.",
-        "why_flagged": "Mutual confidentiality obligations are a key protection for the Customer.",
-        "suggested_negotiation": "Keep this clause unchanged.",
-        "clause_balance": {
-          "is_asymmetric": false,
-          "provider_terms": "",
-          "customer_terms": "",
-          "asymmetry_summary": ""
-        },
-        "evidence": [
-          {
-            "chunk_id": "chunk-0006",
-            "page": 2,
-            "section": "5. CONFIDENTIALITY",
-            "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
-            "grounded": true
-          }
-        ],
-        "severity": "low",
-        "bucket": "protection",
-        "confidence": 0.9
       }
     ],
     "score_breakdown": {
       "base_score": 100.0,
-      "deal_breaker_deductions": 16.0,
-      "watch_out_deductions": 21.0,
+      "deal_breaker_deductions": 8.0,
+      "watch_out_deductions": 27.0,
       "missing_deductions": 20.0,
-      "protection_rewards": 7.5
+      "protection_rewards": 5.0
     }
   },
   "summary": {
-    "health_score": 50.5,
+    "health_score": 50.0,
     "warnings": [],
     "rating": "High Risk",
-    "headline": "Health Score: 50.5/100 (High Risk) — 2 Deal-Breakers, 7 Watch Out, 3 Protections",
-    "deal_breakers_count": 2,
-    "watch_out_count": 7,
-    "protections_count": 3,
+    "headline": "Health Score: 50.0/100 (High Risk) — 1 Deal-Breakers, 9 Watch Out, 2 Protections",
+    "deal_breakers_count": 1,
+    "watch_out_count": 9,
+    "protections_count": 2,
     "missing_protections_count": 8,
     "total_verified_findings": 12
   },
   "findings": [
     {
       "finding_id": "finding-001",
-      "title": "Provider can terminate for convenience on 15 days' notice; Customer must wait 60 days after 12 months",
+      "title": "Provider can terminate for convenience with short notice; Customer's termination rights are limited",
       "category": "termination",
       "severity": "high",
       "bucket": "deal_breaker",
-      "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may terminate for convenience only after the first 12 months of the Term and upon 60 days' written notice.",
-      "plain_english": "The provider can leave with just two weeks' notice, but you have to wait a year and give two months' notice to exit.",
-      "why_flagged": "The imbalance in termination rights could leave the Customer vulnerable to sudden service loss.",
-      "suggested_negotiation": "Either party may terminate this Agreement for convenience upon 60 days’ written notice after the first 12 months.",
+      "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may only terminate for convenience after the first 12 months of the Term and upon 60 days' written notice.",
+      "plain_english": "The provider can end the contract with just two weeks' notice, while you have to wait a year and give two months' notice to leave.",
+      "why_flagged": "Imbalance in termination rights could leave the Customer vulnerable to sudden contract termination.",
+      "suggested_negotiation": "Either party may terminate this Agreement for convenience upon 60 days' written notice after the first 12 months of the Term.",
       "clause_balance": {
         "is_asymmetric": true,
         "provider_terms": "Terminate for convenience with 15 days' notice",
         "customer_terms": "Terminate for convenience only after 12 months with 60 days' notice",
-        "asymmetry_summary": "Only the Provider can terminate for convenience with a much shorter notice period."
+        "asymmetry_summary": "Only the Provider can terminate at will with short notice."
       },
       "confidence": 0.9,
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 10.3 on page 3 states that the Provider may terminate for convenience upon 15 days' notice, and Section 10.4 states that the Customer may terminate for convenience only after 12 months and upon 60 days' notice. All quotes, chunk IDs, page numbers, and severity assessments are accurate and grounded.",
-      "verification_confidence": 1.0,
+      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 10.3 on page 3 establishes that the Provider may terminate for convenience upon 15 days' notice, while Section 10.4 on page 3 establishes that the Customer may terminate for convenience only after 12 months and upon 60 days' notice. The quotes, chunk IDs, page numbers, and risk assessment are entirely accurate.",
+      "verification_confidence": 0.95,
       "evidence": [
         {
           "chunk_id": "chunk-0011",
@@ -425,7 +425,7 @@
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.6666666666666666,
-        "final_score": 85.92,
+        "final_score": 85.17,
         "risk_level": "critical",
         "bucket": "deal_breaker"
       },
@@ -434,11 +434,11 @@
           "round": 1,
           "finding": {
             "status": "supported",
-            "title": "Provider can terminate for convenience on 15 days' notice; Customer must wait 60 days after 12 months",
+            "title": "Provider can terminate for convenience with short notice; Customer's termination rights are limited",
             "category": "termination",
             "finding_type": "risk",
             "severity": "high",
-            "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may terminate for convenience only after the first 12 months of the Term and upon 60 days' written notice.",
+            "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may only terminate for convenience after the first 12 months of the Term and upon 60 days' written notice.",
             "evidence": [
               {
                 "chunk_id": "chunk-0011",
@@ -455,23 +455,23 @@
                 "grounded": true
               }
             ],
-            "reasoning": "The Customer has a significantly longer notice period and must wait a year before having the option to terminate for convenience, while the Provider can exit with much shorter notice.",
+            "reasoning": "The Customer faces a longer notice period and a restriction on when it can terminate compared to the Provider's rights.",
             "recommendation": "Make termination for convenience mutual with equal notice periods.",
-            "plain_english": "The provider can leave with just two weeks' notice, but you have to wait a year and give two months' notice to exit.",
-            "why_flagged": "The imbalance in termination rights could leave the Customer vulnerable to sudden service loss.",
-            "suggested_negotiation": "Either party may terminate this Agreement for convenience upon 60 days’ written notice after the first 12 months.",
+            "plain_english": "The provider can end the contract with just two weeks' notice, while you have to wait a year and give two months' notice to leave.",
+            "why_flagged": "Imbalance in termination rights could leave the Customer vulnerable to sudden contract termination.",
+            "suggested_negotiation": "Either party may terminate this Agreement for convenience upon 60 days' written notice after the first 12 months of the Term.",
             "clause_balance": {
               "is_asymmetric": true,
               "provider_terms": "Terminate for convenience with 15 days' notice",
               "customer_terms": "Terminate for convenience only after 12 months with 60 days' notice",
-              "asymmetry_summary": "Only the Provider can terminate for convenience with a much shorter notice period."
+              "asymmetry_summary": "Only the Provider can terminate at will with short notice."
             },
             "confidence": 0.9
           },
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 10.3 on page 3 states that the Provider may terminate for convenience upon 15 days' notice, and Section 10.4 states that the Customer may terminate for convenience only after 12 months and upon 60 days' notice. All quotes, chunk IDs, page numbers, and severity assessments are accurate and grounded.",
+            "reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 10.3 on page 3 establishes that the Provider may terminate for convenience upon 15 days' notice, while Section 10.4 on page 3 establishes that the Customer may terminate for convenience only after 12 months and upon 60 days' notice. The quotes, chunk IDs, page numbers, and risk assessment are entirely accurate.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0011",
@@ -485,7 +485,7 @@
               }
             ],
             "contradictions": [],
-            "confidence": 1.0,
+            "confidence": 0.95,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -502,22 +502,22 @@
       "category": "limitation of liability",
       "severity": "high",
       "bucket": "watch_out",
-      "claim": "Each party's aggregate liability is limited to the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
+      "claim": "Each party's aggregate liability is capped at the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
       "plain_english": "If something goes wrong, the most you can recover is what you paid in the last three months, and you can't claim for lost profits or other indirect damages.",
-      "why_flagged": "The limitations significantly reduce the Customer's ability to recover losses, which could be critical in case of service failures.",
-      "suggested_negotiation": "Each party's aggregate liability shall not exceed the total fees paid by Customer during the twelve months preceding the event giving rise to the claim, and shall include liability for indirect damages.",
+      "why_flagged": "The liability cap and exclusions significantly limit the Customer's ability to recover losses.",
+      "suggested_negotiation": "Each party's aggregate liability shall not exceed the total fees paid by Customer during the twelve months preceding the event giving rise to the claim, and both parties shall be liable for indirect damages.",
       "clause_balance": {
-        "is_asymmetric": false,
-        "provider_terms": "Liability limited to fees paid in last three months; excludes indirect damages",
-        "customer_terms": "Liability limited to fees paid in last three months; excludes indirect damages",
-        "asymmetry_summary": ""
+        "is_asymmetric": true,
+        "provider_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+        "customer_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+        "asymmetry_summary": "Both parties have the same cap, but the exclusion of indirect damages disproportionately affects the Customer."
       },
       "confidence": 0.9,
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The auditor's finding accurately reflects Section 9. LIMITATION OF LIABILITY (Sections 9.1 and 9.2) of the contract. The quotes match chunk-0010 on page 3, accurately capturing the mutual limitation of liability to three months of fees and the waiver of indirect and consequential damages. The severity, plain English explanation, and recommendations are all proportionate and properly attributed.",
-      "verification_confidence": 1.0,
+      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Section 9.1 and Section 9.2 correctly outline the exclusion of indirect, incidental, special, consequential, exemplary, or punitive damages, and limit aggregate liability to the fees paid or payable during the preceding three months, with appropriate exceptions. The quotes, chunk IDs, and page numbers are accurate, and the severity level is proportionate.",
+      "verification_confidence": 0.95,
       "evidence": [
         {
           "chunk_id": "chunk-0010",
@@ -539,7 +539,7 @@
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.6666666666666666,
-        "final_score": 85.92,
+        "final_score": 85.17,
         "risk_level": "critical",
         "bucket": "watch_out"
       },
@@ -552,7 +552,7 @@
             "category": "limitation of liability",
             "finding_type": "risk",
             "severity": "high",
-            "claim": "Each party's aggregate liability is limited to the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
+            "claim": "Each party's aggregate liability is capped at the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
             "evidence": [
               {
                 "chunk_id": "chunk-0010",
@@ -570,36 +570,36 @@
               }
             ],
             "reasoning": "The Customer's potential recovery is limited to a small timeframe of fees, which may not cover significant losses, and the exclusion of indirect damages further restricts the Customer's ability to claim for consequential losses.",
-            "recommendation": "Negotiate for a higher liability cap and removal of exclusions for consequential damages.",
+            "recommendation": "Negotiate for a higher liability cap and removal of indirect damage exclusions.",
             "plain_english": "If something goes wrong, the most you can recover is what you paid in the last three months, and you can't claim for lost profits or other indirect damages.",
-            "why_flagged": "The limitations significantly reduce the Customer's ability to recover losses, which could be critical in case of service failures.",
-            "suggested_negotiation": "Each party's aggregate liability shall not exceed the total fees paid by Customer during the twelve months preceding the event giving rise to the claim, and shall include liability for indirect damages.",
+            "why_flagged": "The liability cap and exclusions significantly limit the Customer's ability to recover losses.",
+            "suggested_negotiation": "Each party's aggregate liability shall not exceed the total fees paid by Customer during the twelve months preceding the event giving rise to the claim, and both parties shall be liable for indirect damages.",
             "clause_balance": {
-              "is_asymmetric": false,
-              "provider_terms": "Liability limited to fees paid in last three months; excludes indirect damages",
-              "customer_terms": "Liability limited to fees paid in last three months; excludes indirect damages",
-              "asymmetry_summary": ""
+              "is_asymmetric": true,
+              "provider_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+              "customer_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+              "asymmetry_summary": "Both parties have the same cap, but the exclusion of indirect damages disproportionately affects the Customer."
             },
             "confidence": 0.9
           },
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The auditor's finding accurately reflects Section 9. LIMITATION OF LIABILITY (Sections 9.1 and 9.2) of the contract. The quotes match chunk-0010 on page 3, accurately capturing the mutual limitation of liability to three months of fees and the waiver of indirect and consequential damages. The severity, plain English explanation, and recommendations are all proportionate and properly attributed.",
+            "reasoning": "The Auditor's finding is fully supported by the contract text. Section 9.1 and Section 9.2 correctly outline the exclusion of indirect, incidental, special, consequential, exemplary, or punitive damages, and limit aggregate liability to the fees paid or payable during the preceding three months, with appropriate exceptions. The quotes, chunk IDs, and page numbers are accurate, and the severity level is proportionate.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0010",
                 "page": 3,
-                "quote": "EXCEPT FOR CUSTOMER’S PAYMENT OBLIGATIONS, EACH PARTY’S AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THIS AGREEMENT SHALL NOT EXCEED THE FEES PAID OR PAYABLE BY CUSTOMER TO PROVIDER DURING THE THREE MONTHS PRECEDING THE EVENT GIVING RISE TO THE CLAIM."
+                "quote": "TO THE MAXIMUM EXTENT PERMITTED BY LAW, NEITHER PARTY SHALL BE LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR FOR LOST PROFITS, REVENUE, OR DATA."
               },
               {
                 "chunk_id": "chunk-0010",
                 "page": 3,
-                "quote": "TO THE MAXIMUM EXTENT PERMITTED BY LAW, NEITHER PARTY SHALL BE LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR FOR LOST PROFITS, REVENUE, OR DATA."
+                "quote": "EXCEPT FOR CUSTOMER’S PAYMENT OBLIGATIONS, EACH PARTY’S AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THIS AGREEMENT SHALL NOT EXCEED THE FEES PAID OR PAYABLE BY CUSTOMER TO PROVIDER DURING THE THREE MONTHS PRECEDING THE EVENT GIVING RISE TO THE CLAIM."
               }
             ],
             "contradictions": [],
-            "confidence": 1.0,
+            "confidence": 0.95,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -612,13 +612,13 @@
     },
     {
       "finding_id": "finding-003",
-      "title": "Provider may retain backups for up to 180 days after deletion from production systems",
+      "title": "Provider may retain backups for 180 days after deletion from production systems",
       "category": "data retention",
       "severity": "medium",
       "bucket": "watch_out",
       "claim": "The Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems.",
-      "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if not properly secured.",
-      "why_flagged": "Extended retention of data could lead to potential security risks.",
+      "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if that data is sensitive.",
+      "why_flagged": "Extended data retention could expose the Customer to risks if backups are not properly secured.",
       "suggested_negotiation": "Provider may retain backup copies of Customer Data for no more than 30 days after deletion from production systems.",
       "clause_balance": {
         "is_asymmetric": false,
@@ -630,8 +630,8 @@
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 4.4 in chunk-0005 states that 'Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems, provided such copies remain protected and are not restored except for disaster recovery purposes.' The quote, chunk ID, page number (listed as 1-2 in the text, matching the finding), severity, and reasoning are all accurate and directly supported by the text.",
-      "verification_confidence": 0.95,
+      "verification_reasoning": "The Auditor finding is fully supported by the contract text. Chunk-005, page 1-2, Section 4.4 explicitly states that 'Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems, provided such copies remain protected and are not restored except for disaster recovery purposes.' The quote, chunk ID, page number, severity, and analysis are entirely accurate and grounded in the text.",
+      "verification_confidence": 1.0,
       "evidence": [
         {
           "chunk_id": "chunk-0005",
@@ -646,7 +646,7 @@
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.3333333333333333,
-        "final_score": 73.08,
+        "final_score": 73.83,
         "risk_level": "high",
         "bucket": "watch_out"
       },
@@ -655,7 +655,7 @@
           "round": 1,
           "finding": {
             "status": "supported",
-            "title": "Provider may retain backups for up to 180 days after deletion from production systems",
+            "title": "Provider may retain backups for 180 days after deletion from production systems",
             "category": "data retention",
             "finding_type": "risk",
             "severity": "medium",
@@ -669,10 +669,10 @@
                 "grounded": true
               }
             ],
-            "reasoning": "The Customer's data can be retained by the Provider for an extended period after deletion, which could pose a risk if the data is not adequately protected during that time.",
+            "reasoning": "The Customer's data may be retained for an extended period after deletion, which could pose a risk if sensitive data is not adequately protected during this time.",
             "recommendation": "Negotiate a shorter retention period or ensure stronger protections for retained data.",
-            "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if not properly secured.",
-            "why_flagged": "Extended retention of data could lead to potential security risks.",
+            "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if that data is sensitive.",
+            "why_flagged": "Extended data retention could expose the Customer to risks if backups are not properly secured.",
             "suggested_negotiation": "Provider may retain backup copies of Customer Data for no more than 30 days after deletion from production systems.",
             "clause_balance": {
               "is_asymmetric": false,
@@ -685,7 +685,7 @@
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 4.4 in chunk-0005 states that 'Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems, provided such copies remain protected and are not restored except for disaster recovery purposes.' The quote, chunk ID, page number (listed as 1-2 in the text, matching the finding), severity, and reasoning are all accurate and directly supported by the text.",
+            "reasoning": "The Auditor finding is fully supported by the contract text. Chunk-005, page 1-2, Section 4.4 explicitly states that 'Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems, provided such copies remain protected and are not restored except for disaster recovery purposes.' The quote, chunk ID, page number, severity, and analysis are entirely accurate and grounded in the text.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0005",
@@ -694,7 +694,7 @@
               }
             ],
             "contradictions": [],
-            "confidence": 0.95,
+            "confidence": 1.0,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -712,7 +712,7 @@
       "severity": "low",
       "bucket": "protection",
       "claim": "Provider may use subcontractors to process Customer Data and remains responsible for the acts and omissions of its subcontractors to the same extent as if those acts or omissions were performed by Provider.",
-      "plain_english": "The provider can hire subcontractors, but if they make mistakes, the provider is still responsible.",
+      "plain_english": "The provider can hire subcontractors, but they are still responsible for their mistakes.",
       "why_flagged": "This clause ensures that the Customer has recourse if subcontractors fail to meet obligations.",
       "suggested_negotiation": "Keep this clause unchanged.",
       "clause_balance": {
@@ -725,7 +725,7 @@
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Section 4.2 (chunk-0005, page 1-2) explicitly states that Provider may use subcontractors to process Customer Data and remains responsible for their acts and omissions to the same extent as if performed by Provider. The quote, page number, chunk ID, severity, and plain English explanation are accurate and completely aligned with the evidence.",
+      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 4.2 in chunk-0005 states that 'Provider may use subcontractors to process Customer Data. Provider remains responsible for the acts and omissions of its subcontractors to the same extent as if those acts or omissions were performed by Provider.' The chunk ID, page number, quotes, severity, and risk implications are all accurate.",
       "verification_confidence": 0.95,
       "evidence": [
         {
@@ -766,7 +766,7 @@
             ],
             "reasoning": "The Customer can hold the Provider accountable for any failures by subcontractors, ensuring a level of protection.",
             "recommendation": "Keep as drafted.",
-            "plain_english": "The provider can hire subcontractors, but if they make mistakes, the provider is still responsible.",
+            "plain_english": "The provider can hire subcontractors, but they are still responsible for their mistakes.",
             "why_flagged": "This clause ensures that the Customer has recourse if subcontractors fail to meet obligations.",
             "suggested_negotiation": "Keep this clause unchanged.",
             "clause_balance": {
@@ -780,7 +780,7 @@
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text. Section 4.2 (chunk-0005, page 1-2) explicitly states that Provider may use subcontractors to process Customer Data and remains responsible for their acts and omissions to the same extent as if performed by Provider. The quote, page number, chunk ID, severity, and plain English explanation are accurate and completely aligned with the evidence.",
+            "reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 4.2 in chunk-0005 states that 'Provider may use subcontractors to process Customer Data. Provider remains responsible for the acts and omissions of its subcontractors to the same extent as if those acts or omissions were performed by Provider.' The chunk ID, page number, quotes, severity, and risk implications are all accurate.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0005",
@@ -808,7 +808,7 @@
       "bucket": "watch_out",
       "claim": "The initial term is 24 months, and the Agreement automatically renews for successive 12-month periods unless either Party gives written notice of non-renewal at least 90 days before expiration.",
       "plain_english": "The contract lasts for 24 months and will keep renewing every year unless you tell the provider 90 days in advance that you want to stop it.",
-      "why_flagged": "The automatic renewal could lead to unexpected long-term commitments.",
+      "why_flagged": "The long notice period for non-renewal could trap the Customer in an unwanted extension of the contract.",
       "suggested_negotiation": "Either Party may terminate this Agreement by providing written notice of non-renewal at least 30 days before expiration.",
       "clause_balance": {
         "is_asymmetric": false,
@@ -820,8 +820,8 @@
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Chunk-0015 (Page 5, Section 14) explicitly states that the initial term is 24 months and automatically renews for successive 12-month periods unless written notice of non-renewal is given at least 90 days before expiration. The claim, quotes, metadata, severity assessment, and plain English descriptions are completely accurate and aligned with the text.",
-      "verification_confidence": 0.95,
+      "verification_reasoning": "The auditor's finding accurately reflects Section 14 (Term and Renewal) of the contract. Chunk-0015 on page 5 correctly states that the initial term is 24 months and that the agreement automatically renews for successive 12-month periods unless written notice of non-renewal is given at least 90 days before expiration. The quote, chunk ID, page number, and risk assessment are fully supported by the text.",
+      "verification_confidence": 1.0,
       "evidence": [
         {
           "chunk_id": "chunk-0015",
@@ -836,7 +836,7 @@
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.3333333333333333,
-        "final_score": 73.08,
+        "final_score": 73.83,
         "risk_level": "high",
         "bucket": "watch_out"
       },
@@ -862,7 +862,7 @@
             "reasoning": "The automatic renewal clause could lock the Customer into a longer commitment without sufficient notice to opt-out, which is a risk.",
             "recommendation": "Negotiate for a shorter notice period for non-renewal.",
             "plain_english": "The contract lasts for 24 months and will keep renewing every year unless you tell the provider 90 days in advance that you want to stop it.",
-            "why_flagged": "The automatic renewal could lead to unexpected long-term commitments.",
+            "why_flagged": "The long notice period for non-renewal could trap the Customer in an unwanted extension of the contract.",
             "suggested_negotiation": "Either Party may terminate this Agreement by providing written notice of non-renewal at least 30 days before expiration.",
             "clause_balance": {
               "is_asymmetric": false,
@@ -875,7 +875,7 @@
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text. Chunk-0015 (Page 5, Section 14) explicitly states that the initial term is 24 months and automatically renews for successive 12-month periods unless written notice of non-renewal is given at least 90 days before expiration. The claim, quotes, metadata, severity assessment, and plain English descriptions are completely accurate and aligned with the text.",
+            "reasoning": "The auditor's finding accurately reflects Section 14 (Term and Renewal) of the contract. Chunk-0015 on page 5 correctly states that the initial term is 24 months and that the agreement automatically renews for successive 12-month periods unless written notice of non-renewal is given at least 90 days before expiration. The quote, chunk ID, page number, and risk assessment are fully supported by the text.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0015",
@@ -884,7 +884,7 @@
               }
             ],
             "contradictions": [],
-            "confidence": 0.95,
+            "confidence": 1.0,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -897,7 +897,7 @@
     },
     {
       "finding_id": "finding-006",
-      "title": "Customer retains ownership of its data; Provider retains ownership of its services and technology",
+      "title": "Customer retains ownership of Customer Data; Provider retains ownership of Services and technology",
       "category": "intellectual property",
       "severity": "low",
       "bucket": "protection",
@@ -907,7 +907,7 @@
       "suggested_negotiation": "Keep this clause unchanged.",
       "clause_balance": {
         "is_asymmetric": false,
-        "provider_terms": "Ownership of Services and Provider-developed technology",
+        "provider_terms": "Ownership of Services and technology",
         "customer_terms": "Ownership of Customer Data",
         "asymmetry_summary": ""
       },
@@ -915,109 +915,14 @@
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding correctly identifies that Customer retains ownership of its data and Provider retains ownership of its services and technology. The cited evidence in chunk-0007 on page 2 precisely matches this claim and is fully grounded in Section 6.1.",
-      "verification_confidence": 0.95,
+      "verification_reasoning": "The Auditor's finding accurately reflects the language in Section 6.1 of the contract, which explicitly states that Customer retains ownership of Customer Data and Provider retains ownership of the Services and related technology. The chunk ID, page number, quotes, and severity rating are all fully supported by the text.",
+      "verification_confidence": 1.0,
       "evidence": [
         {
           "chunk_id": "chunk-0007",
           "page": 2,
           "section": "6. INTELLECTUAL PROPERTY",
           "quote": "Customer retains all right, title, and interest in Customer Data. Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology.",
-          "grounded": true
-        }
-      ],
-      "risk_score": {
-        "severity_score": 0.25,
-        "confidence_score": 0.9,
-        "verification_score": 1.0,
-        "evidence_score": 0.3333333333333333,
-        "final_score": 64.33,
-        "risk_level": "high",
-        "bucket": "protection"
-      },
-      "debate_history": [
-        {
-          "round": 1,
-          "finding": {
-            "status": "supported",
-            "title": "Customer retains ownership of its data; Provider retains ownership of its services and technology",
-            "category": "intellectual property",
-            "finding_type": "protection",
-            "severity": "low",
-            "claim": "The Customer retains all right, title, and interest in Customer Data, while the Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology.",
-            "evidence": [
-              {
-                "chunk_id": "chunk-0007",
-                "page": 2,
-                "section": "6. INTELLECTUAL PROPERTY",
-                "quote": "Customer retains all right, title, and interest in Customer Data. Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology.",
-                "grounded": true
-              }
-            ],
-            "reasoning": "The Customer's ownership of its data is clearly stated, providing a safeguard for the Customer's interests.",
-            "recommendation": "Keep as drafted.",
-            "plain_english": "You own your data, while the provider owns the software and technology they use.",
-            "why_flagged": "Ensures the Customer's data remains under their control.",
-            "suggested_negotiation": "Keep this clause unchanged.",
-            "clause_balance": {
-              "is_asymmetric": false,
-              "provider_terms": "Ownership of Services and Provider-developed technology",
-              "customer_terms": "Ownership of Customer Data",
-              "asymmetry_summary": ""
-            },
-            "confidence": 0.9
-          },
-          "verification": {
-            "status": "verified",
-            "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding correctly identifies that Customer retains ownership of its data and Provider retains ownership of its services and technology. The cited evidence in chunk-0007 on page 2 precisely matches this claim and is fully grounded in Section 6.1.",
-            "supporting_evidence": [
-              {
-                "chunk_id": "chunk-0007",
-                "page": 2,
-                "quote": "Customer retains all right, title, and interest in Customer Data. Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology."
-              }
-            ],
-            "contradictions": [],
-            "confidence": 0.95,
-            "verifier_model": "gemini:gemini-3.5-flash-lite",
-            "verifier_is_fallback": false,
-            "grounding": {
-              "grounded_quotes": 1,
-              "ungrounded_quotes": []
-            }
-          }
-        }
-      ]
-    },
-    {
-      "finding_id": "finding-007",
-      "title": "Confidentiality obligations bind both parties equally",
-      "category": "confidentiality",
-      "severity": "low",
-      "bucket": "protection",
-      "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
-      "plain_english": "Both you and the provider must keep each other's confidential information safe.",
-      "why_flagged": "Mutual confidentiality obligations are a key protection for the Customer.",
-      "suggested_negotiation": "Keep this clause unchanged.",
-      "clause_balance": {
-        "is_asymmetric": false,
-        "provider_terms": "",
-        "customer_terms": "",
-        "asymmetry_summary": ""
-      },
-      "confidence": 0.9,
-      "verdict": "ACCEPTED",
-      "verifier_model": "gemini:gemini-3.5-flash-lite",
-      "verifier_is_fallback": false,
-      "verification_reasoning": "The auditor's finding is fully supported by the contract text. Chunk-0006 on page 2 contains Section 5.1, which states that 'Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.' The mutual obligation is accurately represented in the claim, evidence, plain English, and reasoning.",
-      "verification_confidence": 1.0,
-      "evidence": [
-        {
-          "chunk_id": "chunk-0006",
-          "page": 2,
-          "section": "5. CONFIDENTIALITY",
-          "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
           "grounded": true
         }
       ],
@@ -1035,29 +940,29 @@
           "round": 1,
           "finding": {
             "status": "supported",
-            "title": "Confidentiality obligations bind both parties equally",
-            "category": "confidentiality",
+            "title": "Customer retains ownership of Customer Data; Provider retains ownership of Services and technology",
+            "category": "intellectual property",
             "finding_type": "protection",
             "severity": "low",
-            "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
+            "claim": "The Customer retains all right, title, and interest in Customer Data, while the Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology.",
             "evidence": [
               {
-                "chunk_id": "chunk-0006",
+                "chunk_id": "chunk-0007",
                 "page": 2,
-                "section": "5. CONFIDENTIALITY",
-                "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
+                "section": "6. INTELLECTUAL PROPERTY",
+                "quote": "Customer retains all right, title, and interest in Customer Data. Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology.",
                 "grounded": true
               }
             ],
-            "reasoning": "The confidentiality obligations are mutual, requiring both parties to protect each other's confidential information, which is a standard protection for the Customer.",
+            "reasoning": "The Customer's ownership of its data is clearly stated, providing a safeguard against unauthorized use or claims by the Provider.",
             "recommendation": "Keep as drafted.",
-            "plain_english": "Both you and the provider must keep each other's confidential information safe.",
-            "why_flagged": "Mutual confidentiality obligations are a key protection for the Customer.",
+            "plain_english": "You own your data, while the provider owns the software and technology they use.",
+            "why_flagged": "Ensures the Customer's data remains under their control.",
             "suggested_negotiation": "Keep this clause unchanged.",
             "clause_balance": {
               "is_asymmetric": false,
-              "provider_terms": "",
-              "customer_terms": "",
+              "provider_terms": "Ownership of Services and technology",
+              "customer_terms": "Ownership of Customer Data",
               "asymmetry_summary": ""
             },
             "confidence": 0.9
@@ -1065,12 +970,12 @@
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The auditor's finding is fully supported by the contract text. Chunk-0006 on page 2 contains Section 5.1, which states that 'Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.' The mutual obligation is accurately represented in the claim, evidence, plain English, and reasoning.",
+            "reasoning": "The Auditor's finding accurately reflects the language in Section 6.1 of the contract, which explicitly states that Customer retains ownership of Customer Data and Provider retains ownership of the Services and related technology. The chunk ID, page number, quotes, and severity rating are all fully supported by the text.",
             "supporting_evidence": [
               {
-                "chunk_id": "chunk-0006",
+                "chunk_id": "chunk-0007",
                 "page": 2,
-                "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement."
+                "quote": "Customer retains all right, title, and interest in Customer Data. Provider retains all right, title, and interest in the Services, software, models, templates, documentation, and Provider-developed technology."
               }
             ],
             "contradictions": [],
@@ -1086,105 +991,105 @@
       ]
     },
     {
-      "finding_id": "finding-008",
-      "title": "Asymmetric indemnification obligations favoring the Provider",
-      "category": "indemnification",
-      "severity": "high",
-      "bucket": "deal_breaker",
-      "claim": "The Provider must defend the Customer against third-party claims for intellectual property infringement, while the Customer must defend the Provider against claims arising from Customer Data or unlawful use of the Services.",
-      "plain_english": "The provider must defend you against claims about their service, but you have to defend them against claims related to your data.",
-      "why_flagged": "Imbalanced indemnification could expose the Customer to significant liability without reciprocal protection.",
-      "suggested_negotiation": "Both parties shall defend each other against third-party claims arising from their respective actions or data.",
+      "finding_id": "finding-007",
+      "title": "Confidentiality obligations are mutual but limited in scope",
+      "category": "confidentiality",
+      "severity": "medium",
+      "bucket": "watch_out",
+      "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care, but the confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known or becomes public without breach.",
+      "plain_english": "Both sides must keep each other's confidential information safe, but there are loopholes that could let the Provider share your information without penalty.",
+      "why_flagged": "The exclusions in confidentiality could undermine the Customer's protection of sensitive information.",
+      "suggested_negotiation": "The confidentiality obligations shall apply without exclusions for information that is publicly known or independently developed.",
       "clause_balance": {
         "is_asymmetric": true,
-        "provider_terms": "Defend Customer against IP claims",
-        "customer_terms": "Defend Provider against claims from Customer Data",
-        "asymmetry_summary": "Only the Customer must defend the Provider against claims related to its own data."
+        "provider_terms": "Ability to disclose information if it is already known or public",
+        "customer_terms": "Must protect Provider's confidential information",
+        "asymmetry_summary": "The Provider has more leeway to disclose information than the Customer."
       },
-      "confidence": 0.9,
+      "confidence": 0.85,
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding accurately reflects the indemnification section of the contract (Section 8, chunk-0009, page 3). The text shows that the Provider defends the Customer against third-party IP infringement claims, whereas the Customer must defend the Provider against claims arising from Customer Data or unlawful use. This matches the claim, and all quotes, chunk IDs, page numbers, and severity assessments are fully grounded and proportionate.",
+      "verification_reasoning": "The auditor's finding accurately reflects Section 5 of the contract. Section 5.1 establishes mutual confidentiality obligations using reasonable care, and Section 5.2 contains the standard exclusions (already lawfully known, becomes public without breach, independently developed, third-party receipt) which apply equally to both parties, rendering the obligations mutual and limited in scope as stated. The quotes, chunk IDs, and page numbers are correct and grounded in the text.",
       "verification_confidence": 0.95,
       "evidence": [
         {
-          "chunk_id": "chunk-0009",
-          "page": 3,
-          "section": "8. INDEMNIFICATION",
-          "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider.",
+          "chunk_id": "chunk-0006",
+          "page": 2,
+          "section": "5. CONFIDENTIALITY",
+          "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
           "grounded": true
         },
         {
-          "chunk_id": "chunk-0009",
-          "page": 3,
-          "section": "8. INDEMNIFICATION",
-          "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer.",
+          "chunk_id": "chunk-0006",
+          "page": 2,
+          "section": "5. CONFIDENTIALITY",
+          "quote": "The confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known, becomes public without breach, is independently developed, or is lawfully received from a third party without a duty of confidentiality.",
           "grounded": true
         }
       ],
       "risk_score": {
-        "severity_score": 0.75,
-        "confidence_score": 0.9,
+        "severity_score": 0.5,
+        "confidence_score": 0.85,
         "verification_score": 1.0,
         "evidence_score": 0.6666666666666666,
-        "final_score": 85.17,
+        "final_score": 75.42,
         "risk_level": "critical",
-        "bucket": "deal_breaker"
+        "bucket": "watch_out"
       },
       "debate_history": [
         {
           "round": 1,
           "finding": {
             "status": "supported",
-            "title": "Asymmetric indemnification obligations favoring the Provider",
-            "category": "indemnification",
+            "title": "Confidentiality obligations are mutual but limited in scope",
+            "category": "confidentiality",
             "finding_type": "risk",
-            "severity": "high",
-            "claim": "The Provider must defend the Customer against third-party claims for intellectual property infringement, while the Customer must defend the Provider against claims arising from Customer Data or unlawful use of the Services.",
+            "severity": "medium",
+            "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care, but the confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known or becomes public without breach.",
             "evidence": [
               {
-                "chunk_id": "chunk-0009",
-                "page": 3,
-                "section": "8. INDEMNIFICATION",
-                "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider.",
+                "chunk_id": "chunk-0006",
+                "page": 2,
+                "section": "5. CONFIDENTIALITY",
+                "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
                 "grounded": true
               },
               {
-                "chunk_id": "chunk-0009",
-                "page": 3,
-                "section": "8. INDEMNIFICATION",
-                "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer.",
+                "chunk_id": "chunk-0006",
+                "page": 2,
+                "section": "5. CONFIDENTIALITY",
+                "quote": "The confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known, becomes public without breach, is independently developed, or is lawfully received from a third party without a duty of confidentiality.",
                 "grounded": true
               }
             ],
-            "reasoning": "The indemnification obligations are not balanced; the Provider has a duty to defend the Customer against IP claims, while the Customer must defend the Provider against claims related to its own data and use.",
-            "recommendation": "Negotiate for mutual indemnification obligations that cover both parties equally.",
-            "plain_english": "The provider must defend you against claims about their service, but you have to defend them against claims related to your data.",
-            "why_flagged": "Imbalanced indemnification could expose the Customer to significant liability without reciprocal protection.",
-            "suggested_negotiation": "Both parties shall defend each other against third-party claims arising from their respective actions or data.",
+            "reasoning": "While both parties have confidentiality obligations, the exclusions listed could allow the Provider to disclose information without significant repercussions, which is a risk for the Customer.",
+            "recommendation": "Negotiate to limit the exclusions on confidentiality obligations.",
+            "plain_english": "Both sides must keep each other's confidential information safe, but there are loopholes that could let the Provider share your information without penalty.",
+            "why_flagged": "The exclusions in confidentiality could undermine the Customer's protection of sensitive information.",
+            "suggested_negotiation": "The confidentiality obligations shall apply without exclusions for information that is publicly known or independently developed.",
             "clause_balance": {
               "is_asymmetric": true,
-              "provider_terms": "Defend Customer against IP claims",
-              "customer_terms": "Defend Provider against claims from Customer Data",
-              "asymmetry_summary": "Only the Customer must defend the Provider against claims related to its own data."
+              "provider_terms": "Ability to disclose information if it is already known or public",
+              "customer_terms": "Must protect Provider's confidential information",
+              "asymmetry_summary": "The Provider has more leeway to disclose information than the Customer."
             },
-            "confidence": 0.9
+            "confidence": 0.85
           },
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding accurately reflects the indemnification section of the contract (Section 8, chunk-0009, page 3). The text shows that the Provider defends the Customer against third-party IP infringement claims, whereas the Customer must defend the Provider against claims arising from Customer Data or unlawful use. This matches the claim, and all quotes, chunk IDs, page numbers, and severity assessments are fully grounded and proportionate.",
+            "reasoning": "The auditor's finding accurately reflects Section 5 of the contract. Section 5.1 establishes mutual confidentiality obligations using reasonable care, and Section 5.2 contains the standard exclusions (already lawfully known, becomes public without breach, independently developed, third-party receipt) which apply equally to both parties, rendering the obligations mutual and limited in scope as stated. The quotes, chunk IDs, and page numbers are correct and grounded in the text.",
             "supporting_evidence": [
               {
-                "chunk_id": "chunk-0009",
-                "page": 3,
-                "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider."
+                "chunk_id": "chunk-0006",
+                "page": 2,
+                "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement."
               },
               {
-                "chunk_id": "chunk-0009",
-                "page": 3,
-                "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer."
+                "chunk_id": "chunk-0006",
+                "page": 2,
+                "quote": "The confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known, becomes public without breach, is independently developed, or is lawfully received from a third party without a duty of confidentiality."
               }
             ],
             "contradictions": [],
@@ -1200,27 +1105,122 @@
       ]
     },
     {
+      "finding_id": "finding-008",
+      "title": "Customer must defend Provider against claims from Customer Data",
+      "category": "indemnification",
+      "severity": "medium",
+      "bucket": "watch_out",
+      "claim": "Customer must defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, while Provider only defends Customer against claims related to the Services' infringement of third-party rights.",
+      "plain_english": "You have to defend the provider if there are claims related to your data, but the provider only has to defend you if their service infringes someone else's rights.",
+      "why_flagged": "This creates an imbalance where the Customer bears more risk in indemnification.",
+      "suggested_negotiation": "Both parties shall defend each other against third-party claims arising from their respective data and services.",
+      "clause_balance": {
+        "is_asymmetric": true,
+        "provider_terms": "Provider is defended against claims related to the Services' infringement",
+        "customer_terms": "Customer must defend Provider against claims from Customer Data",
+        "asymmetry_summary": "Only the Customer has a duty to defend the Provider against claims."
+      },
+      "confidence": 0.85,
+      "verdict": "ACCEPTED",
+      "verifier_model": "gemini:gemini-3.5-flash-lite",
+      "verifier_is_fallback": false,
+      "verification_reasoning": "The auditor's finding accurately reflects the indemnification provisions set forth in Section 8 of the contract (chunk-0009, page 3). Section 8.1 establishes that Provider defends Customer against intellectual property infringement claims regarding the Services, while Section 8.2 establishes that Customer must defend Provider against third-party claims arising from Customer Data or unlawful use. The quote, page number, chunk ID, and risk analysis are fully supported by the text.",
+      "verification_confidence": 0.95,
+      "evidence": [
+        {
+          "chunk_id": "chunk-0009",
+          "page": 3,
+          "section": "8. INDEMNIFICATION",
+          "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer.",
+          "grounded": true
+        }
+      ],
+      "risk_score": {
+        "severity_score": 0.5,
+        "confidence_score": 0.85,
+        "verification_score": 1.0,
+        "evidence_score": 0.3333333333333333,
+        "final_score": 72.08,
+        "risk_level": "high",
+        "bucket": "watch_out"
+      },
+      "debate_history": [
+        {
+          "round": 1,
+          "finding": {
+            "status": "supported",
+            "title": "Customer must defend Provider against claims from Customer Data",
+            "category": "indemnification",
+            "finding_type": "risk",
+            "severity": "medium",
+            "claim": "Customer must defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, while Provider only defends Customer against claims related to the Services' infringement of third-party rights.",
+            "evidence": [
+              {
+                "chunk_id": "chunk-0009",
+                "page": 3,
+                "section": "8. INDEMNIFICATION",
+                "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer.",
+                "grounded": true
+              }
+            ],
+            "reasoning": "The Customer has a duty to defend the Provider against claims related to Customer Data, which creates a one-sided obligation that could expose the Customer to significant liability.",
+            "recommendation": "Negotiate for mutual indemnification obligations that balance the responsibilities of both parties.",
+            "plain_english": "You have to defend the provider if there are claims related to your data, but the provider only has to defend you if their service infringes someone else's rights.",
+            "why_flagged": "This creates an imbalance where the Customer bears more risk in indemnification.",
+            "suggested_negotiation": "Both parties shall defend each other against third-party claims arising from their respective data and services.",
+            "clause_balance": {
+              "is_asymmetric": true,
+              "provider_terms": "Provider is defended against claims related to the Services' infringement",
+              "customer_terms": "Customer must defend Provider against claims from Customer Data",
+              "asymmetry_summary": "Only the Customer has a duty to defend the Provider against claims."
+            },
+            "confidence": 0.85
+          },
+          "verification": {
+            "status": "verified",
+            "verdict": "ACCEPTED",
+            "reasoning": "The auditor's finding accurately reflects the indemnification provisions set forth in Section 8 of the contract (chunk-0009, page 3). Section 8.1 establishes that Provider defends Customer against intellectual property infringement claims regarding the Services, while Section 8.2 establishes that Customer must defend Provider against third-party claims arising from Customer Data or unlawful use. The quote, page number, chunk ID, and risk analysis are fully supported by the text.",
+            "supporting_evidence": [
+              {
+                "chunk_id": "chunk-0009",
+                "page": 3,
+                "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer."
+              }
+            ],
+            "contradictions": [],
+            "confidence": 0.95,
+            "verifier_model": "gemini:gemini-3.5-flash-lite",
+            "verifier_is_fallback": false,
+            "grounding": {
+              "grounded_quotes": 1,
+              "ungrounded_quotes": []
+            }
+          }
+        }
+      ]
+    },
+    {
       "finding_id": "finding-009",
       "title": "Customer can audit once a year with 20 days' notice; Provider can substitute with third-party reports",
       "category": "audit rights",
       "severity": "medium",
       "bucket": "watch_out",
       "claim": "Customer may audit Provider's compliance with security obligations no more than once per calendar year and upon 20 business days' prior written notice. Provider may satisfy the request by providing an independent third-party security report.",
-      "plain_english": "You can only audit the provider once a year with 20 days' notice, and they can use third-party reports instead of letting you inspect directly.",
+      "plain_english": "You can only check on the Provider's security once a year with 20 days' notice, and they can use third-party reports instead of letting you audit directly.",
       "why_flagged": "Limited audit rights could hinder the Customer's ability to ensure compliance and security.",
-      "suggested_negotiation": "Customer may audit Provider's compliance with security obligations no more than twice per calendar year with 10 business days' prior written notice, and Provider must allow direct audits.",
+      "suggested_negotiation": "Customer may audit Provider's compliance with security obligations no more than twice per calendar year with 10 business days' prior written notice.",
       "clause_balance": {
         "is_asymmetric": true,
         "provider_terms": "Can substitute audits with third-party reports",
         "customer_terms": "Can audit once a year with 20 days' notice",
-        "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, while the Customer's audit frequency is restricted."
+        "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, reducing the Customer's direct oversight."
       },
       "confidence": 0.9,
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. The quote in chunk-0019 on page 5 accurately reflects Section 18 (AUDIT RIGHTS), matching the terms regarding audit frequency (once per calendar year), notice period (20 business days), and the provider's option to substitute independent third-party security reports. The severity and risk analysis are proportionate and accurate.",
-      "verification_confidence": 0.95,
+      "verification_reasoning": "The Auditor's finding accurately reflects the text of Section 18 (AUDIT RIGHTS) on page 5, chunk-0019. The quote matches verbatim, the page and chunk IDs are correct, and the claim correctly identifies the limitations on the Customer's audit rights and the Provider's right to substitute third-party reports. The severity and asymmetry analysis are fully supported by the contract text.",
+      "verification_confidence": 1.0,
       "evidence": [
         {
           "chunk_id": "chunk-0019",
@@ -1235,7 +1235,7 @@
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.3333333333333333,
-        "final_score": 73.08,
+        "final_score": 73.83,
         "risk_level": "high",
         "bucket": "watch_out"
       },
@@ -1258,23 +1258,23 @@
                 "grounded": true
               }
             ],
-            "reasoning": "The Customer's right to audit is limited to once a year and requires significant advance notice, while the Provider can potentially replace an audit with third-party reports, which may not provide the same level of assurance.",
+            "reasoning": "The Customer's right to audit is limited to once a year and requires significant notice, while the Provider can potentially replace an audit with third-party reports, which may not provide the same level of assurance.",
             "recommendation": "Negotiate for more frequent audits and limit the Provider's ability to substitute third-party reports.",
-            "plain_english": "You can only audit the provider once a year with 20 days' notice, and they can use third-party reports instead of letting you inspect directly.",
+            "plain_english": "You can only check on the Provider's security once a year with 20 days' notice, and they can use third-party reports instead of letting you audit directly.",
             "why_flagged": "Limited audit rights could hinder the Customer's ability to ensure compliance and security.",
-            "suggested_negotiation": "Customer may audit Provider's compliance with security obligations no more than twice per calendar year with 10 business days' prior written notice, and Provider must allow direct audits.",
+            "suggested_negotiation": "Customer may audit Provider's compliance with security obligations no more than twice per calendar year with 10 business days' prior written notice.",
             "clause_balance": {
               "is_asymmetric": true,
               "provider_terms": "Can substitute audits with third-party reports",
               "customer_terms": "Can audit once a year with 20 days' notice",
-              "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, while the Customer's audit frequency is restricted."
+              "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, reducing the Customer's direct oversight."
             },
             "confidence": 0.9
           },
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text. The quote in chunk-0019 on page 5 accurately reflects Section 18 (AUDIT RIGHTS), matching the terms regarding audit frequency (once per calendar year), notice period (20 business days), and the provider's option to substitute independent third-party security reports. The severity and risk analysis are proportionate and accurate.",
+            "reasoning": "The Auditor's finding accurately reflects the text of Section 18 (AUDIT RIGHTS) on page 5, chunk-0019. The quote matches verbatim, the page and chunk IDs are correct, and the claim correctly identifies the limitations on the Customer's audit rights and the Provider's right to substitute third-party reports. The severity and asymmetry analysis are fully supported by the contract text.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0019",
@@ -1283,7 +1283,7 @@
               }
             ],
             "contradictions": [],
-            "confidence": 0.95,
+            "confidence": 1.0,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -1303,7 +1303,7 @@
       "claim": "The Provider may identify Customer by name and logo as a customer in Provider’s website, presentations, and marketing materials without obtaining additional approval from Customer.",
       "plain_english": "The provider can use your name and logo in their marketing without asking you first, which could be risky.",
       "why_flagged": "This could lead to the provider misrepresenting your brand or using it in ways you might not approve of.",
-      "suggested_negotiation": "Both parties must obtain prior written consent before using each other's names, logos, or trademarks in any marketing materials.",
+      "suggested_negotiation": "Both parties must obtain prior written consent before using the other party's name, logo, or trademarks in any marketing materials.",
       "clause_balance": {
         "is_asymmetric": true,
         "provider_terms": "Right to use Customer's name and logo without consent",
@@ -1314,7 +1314,7 @@
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 19 on page 5 (chunk-0020) explicitly states that 'Provider may identify Customer by name and logo as a customer in Provider’s website, presentations, and marketing materials without obtaining additional approval from Customer.' The chunk ID, page number, quote, and severity are all accurate and correctly reflected in the finding.",
+      "verification_reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, chunk-0020 (page 5, Section 19) explicitly states that 'Provider may identify Customer by name and logo as a customer in Provider’s website, presentations, and marketing materials without obtaining additional approval from Customer.' The quote, page number, chunk ID, and scope of the claim match the evidence perfectly, and the assigned medium severity is proportionate.",
       "verification_confidence": 1.0,
       "evidence": [
         {
@@ -1357,7 +1357,7 @@
             "recommendation": "Require mutual consent for both parties to use each other's names and logos in marketing.",
             "plain_english": "The provider can use your name and logo in their marketing without asking you first, which could be risky.",
             "why_flagged": "This could lead to the provider misrepresenting your brand or using it in ways you might not approve of.",
-            "suggested_negotiation": "Both parties must obtain prior written consent before using each other's names, logos, or trademarks in any marketing materials.",
+            "suggested_negotiation": "Both parties must obtain prior written consent before using the other party's name, logo, or trademarks in any marketing materials.",
             "clause_balance": {
               "is_asymmetric": true,
               "provider_terms": "Right to use Customer's name and logo without consent",
@@ -1369,7 +1369,7 @@
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, Section 19 on page 5 (chunk-0020) explicitly states that 'Provider may identify Customer by name and logo as a customer in Provider’s website, presentations, and marketing materials without obtaining additional approval from Customer.' The chunk ID, page number, quote, and severity are all accurate and correctly reflected in the finding.",
+            "reasoning": "The Auditor's finding is fully supported by the contract text. Specifically, chunk-0020 (page 5, Section 19) explicitly states that 'Provider may identify Customer by name and logo as a customer in Provider’s website, presentations, and marketing materials without obtaining additional approval from Customer.' The quote, page number, chunk ID, and scope of the claim match the evidence perfectly, and the assigned medium severity is proportionate.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0020",
@@ -1393,12 +1393,12 @@
       "finding_id": "finding-011",
       "title": "Provider may suspend services for late payment; interest on overdue amounts",
       "category": "payment terms",
-      "severity": "high",
+      "severity": "medium",
       "bucket": "watch_out",
-      "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing Customer with at least 7 days’ written notice.",
-      "plain_english": "If you don't pay your invoice within 30 days, the provider can suspend your access after giving you a week's notice, and you'll also owe interest on late payments.",
-      "why_flagged": "The ability to suspend services for late payment poses a significant risk to the Customer's operations.",
-      "suggested_negotiation": "Provider may suspend access for invoices more than 30 days overdue after providing Customer with at least 14 days’ written notice.",
+      "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing at least 7 days' written notice.",
+      "plain_english": "If you don't pay your invoice within 30 days, the provider can charge interest and suspend your access if it's more than 15 days late.",
+      "why_flagged": "Service suspension for late payment could significantly impact the Customer's operations.",
+      "suggested_negotiation": "Provider may not suspend services for late payment unless invoices are more than 30 days overdue.",
       "clause_balance": {
         "is_asymmetric": true,
         "provider_terms": "Right to suspend services for late payment",
@@ -1409,8 +1409,8 @@
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The Auditor's finding is fully supported by the contract text in chunk-0004, section 3. The quotes accurately reflect that invoices are payable within 30 days, late amounts accrue interest at 1.5% per month, and Provider may suspend access for invoices more than 15 days overdue after 7 days' written notice and an opportunity to cure. The page number, chunk ID, quotes, and severity rating are correct and grounded in the text.",
-      "verification_confidence": 1.0,
+      "verification_reasoning": "The auditor finding accurately cites chunk-0004, page 1, section 3 (FEES AND PAYMENT), where invoices are payable within 30 days and Provider may suspend access for invoices more than 15 days overdue after 7 days' written notice and an opportunity to cure. The quotes, page numbers, chunk IDs, risk classification, and plain English summary are all fully supported by the text.",
+      "verification_confidence": 0.95,
       "evidence": [
         {
           "chunk_id": "chunk-0004",
@@ -1428,11 +1428,11 @@
         }
       ],
       "risk_score": {
-        "severity_score": 0.75,
+        "severity_score": 0.5,
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.6666666666666666,
-        "final_score": 85.92,
+        "final_score": 76.42,
         "risk_level": "critical",
         "bucket": "watch_out"
       },
@@ -1444,8 +1444,8 @@
             "title": "Provider may suspend services for late payment; interest on overdue amounts",
             "category": "payment terms",
             "finding_type": "risk",
-            "severity": "high",
-            "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing Customer with at least 7 days’ written notice.",
+            "severity": "medium",
+            "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing at least 7 days' written notice.",
             "evidence": [
               {
                 "chunk_id": "chunk-0004",
@@ -1462,11 +1462,11 @@
                 "grounded": true
               }
             ],
-            "reasoning": "The Customer faces a risk of service suspension if payments are delayed, and late payments incur interest, which could add financial pressure.",
-            "recommendation": "Negotiate to limit the Provider's right to suspend services and clarify the interest terms.",
-            "plain_english": "If you don't pay your invoice within 30 days, the provider can suspend your access after giving you a week's notice, and you'll also owe interest on late payments.",
-            "why_flagged": "The ability to suspend services for late payment poses a significant risk to the Customer's operations.",
-            "suggested_negotiation": "Provider may suspend access for invoices more than 30 days overdue after providing Customer with at least 14 days’ written notice.",
+            "reasoning": "The Customer faces the risk of service suspension if payments are delayed beyond 15 days, which could disrupt operations.",
+            "recommendation": "Negotiate to limit the Provider's right to suspend services or to provide a longer notice period.",
+            "plain_english": "If you don't pay your invoice within 30 days, the provider can charge interest and suspend your access if it's more than 15 days late.",
+            "why_flagged": "Service suspension for late payment could significantly impact the Customer's operations.",
+            "suggested_negotiation": "Provider may not suspend services for late payment unless invoices are more than 30 days overdue.",
             "clause_balance": {
               "is_asymmetric": true,
               "provider_terms": "Right to suspend services for late payment",
@@ -1478,7 +1478,7 @@
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The Auditor's finding is fully supported by the contract text in chunk-0004, section 3. The quotes accurately reflect that invoices are payable within 30 days, late amounts accrue interest at 1.5% per month, and Provider may suspend access for invoices more than 15 days overdue after 7 days' written notice and an opportunity to cure. The page number, chunk ID, quotes, and severity rating are correct and grounded in the text.",
+            "reasoning": "The auditor finding accurately cites chunk-0004, page 1, section 3 (FEES AND PAYMENT), where invoices are payable within 30 days and Provider may suspend access for invoices more than 15 days overdue after 7 days' written notice and an opportunity to cure. The quotes, page numbers, chunk IDs, risk classification, and plain English summary are all fully supported by the text.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0004",
@@ -1492,7 +1492,7 @@
               }
             ],
             "contradictions": [],
-            "confidence": 1.0,
+            "confidence": 0.95,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -1509,28 +1509,28 @@
       "category": "non-solicitation",
       "severity": "medium",
       "bucket": "watch_out",
-      "claim": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
-      "plain_english": "You can't hire any of the provider's key employees for two years after the contract ends.",
+      "claim": "The Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services during the Term and for 24 months thereafter.",
+      "plain_english": "You can't hire any of the Provider's key employees for two years after the contract ends.",
       "why_flagged": "This restriction could hinder the Customer's ability to hire skilled employees.",
-      "suggested_negotiation": "The Customer shall not solicit Provider's employees for a period of 12 months after the contract ends.",
+      "suggested_negotiation": "Customer shall not solicit Provider's employees for a period of 12 months after the contract ends.",
       "clause_balance": {
         "is_asymmetric": true,
         "provider_terms": "",
-        "customer_terms": "Cannot solicit Provider's employees for 24 months after contract ends",
-        "asymmetry_summary": "Only the Customer is restricted from hiring, with no corresponding obligation on the Provider."
+        "customer_terms": "Cannot solicit Provider's employees for 24 months",
+        "asymmetry_summary": "Only the Customer is restricted from soliciting employees, while the Provider has no similar obligation."
       },
       "confidence": 0.9,
       "verdict": "ACCEPTED",
       "verifier_model": "gemini:gemini-3.5-flash-lite",
       "verifier_is_fallback": false,
-      "verification_reasoning": "The auditor's finding is fully supported by the contract text. Chunk-0012 on page 3 in Section 11 (Non-Solicitation) explicitly states: 'During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.' The quote, chunk ID, page number, asymmetry analysis, severity, and all related details accurately reflect the contract provisions without adding unstated limits.",
-      "verification_confidence": 1.0,
+      "verification_reasoning": "The auditor's finding accurately reflects Section 11 (Non-Solicitation) on page 3 (chunk-0012). The contract text explicitly states that during the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. The quote, page number, chunk ID, severity, and analysis are all fully supported by the contract evidence.",
+      "verification_confidence": 0.95,
       "evidence": [
         {
           "chunk_id": "chunk-0012",
           "page": 3,
           "section": "11. NON-SOLICITATION",
-          "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
+          "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees.",
           "grounded": true
         }
       ],
@@ -1539,7 +1539,7 @@
         "confidence_score": 0.9,
         "verification_score": 1.0,
         "evidence_score": 0.3333333333333333,
-        "final_score": 73.83,
+        "final_score": 73.08,
         "risk_level": "high",
         "bucket": "watch_out"
       },
@@ -1552,42 +1552,42 @@
             "category": "non-solicitation",
             "finding_type": "risk",
             "severity": "medium",
-            "claim": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
+            "claim": "The Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services during the Term and for 24 months thereafter.",
             "evidence": [
               {
                 "chunk_id": "chunk-0012",
                 "page": 3,
                 "section": "11. NON-SOLICITATION",
-                "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
+                "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees.",
                 "grounded": true
               }
             ],
-            "reasoning": "The Customer is restricted from hiring Provider's employees for a significant period after the contract ends, which could limit its ability to recruit talent.",
+            "reasoning": "The Customer is restricted from hiring Provider's employees for 24 months after the contract ends, which could limit its ability to recruit talent.",
             "recommendation": "Negotiate to reduce the duration of the non-solicitation period.",
-            "plain_english": "You can't hire any of the provider's key employees for two years after the contract ends.",
+            "plain_english": "You can't hire any of the Provider's key employees for two years after the contract ends.",
             "why_flagged": "This restriction could hinder the Customer's ability to hire skilled employees.",
-            "suggested_negotiation": "The Customer shall not solicit Provider's employees for a period of 12 months after the contract ends.",
+            "suggested_negotiation": "Customer shall not solicit Provider's employees for a period of 12 months after the contract ends.",
             "clause_balance": {
               "is_asymmetric": true,
               "provider_terms": "",
-              "customer_terms": "Cannot solicit Provider's employees for 24 months after contract ends",
-              "asymmetry_summary": "Only the Customer is restricted from hiring, with no corresponding obligation on the Provider."
+              "customer_terms": "Cannot solicit Provider's employees for 24 months",
+              "asymmetry_summary": "Only the Customer is restricted from soliciting employees, while the Provider has no similar obligation."
             },
             "confidence": 0.9
           },
           "verification": {
             "status": "verified",
             "verdict": "ACCEPTED",
-            "reasoning": "The auditor's finding is fully supported by the contract text. Chunk-0012 on page 3 in Section 11 (Non-Solicitation) explicitly states: 'During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.' The quote, chunk ID, page number, asymmetry analysis, severity, and all related details accurately reflect the contract provisions without adding unstated limits.",
+            "reasoning": "The auditor's finding accurately reflects Section 11 (Non-Solicitation) on page 3 (chunk-0012). The contract text explicitly states that during the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. The quote, page number, chunk ID, severity, and analysis are all fully supported by the contract evidence.",
             "supporting_evidence": [
               {
                 "chunk_id": "chunk-0012",
                 "page": 3,
-                "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services."
+                "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees."
               }
             ],
             "contradictions": [],
-            "confidence": 1.0,
+            "confidence": 0.95,
             "verifier_model": "gemini:gemini-3.5-flash-lite",
             "verifier_is_fallback": false,
             "grounding": {
@@ -1713,24 +1713,38 @@
   ],
   "clause_balance": [
     {
-      "title": "Provider can terminate for convenience on 15 days' notice; Customer must wait 60 days after 12 months",
+      "title": "Provider can terminate for convenience with short notice; Customer's termination rights are limited",
       "provider_terms": "Terminate for convenience with 15 days' notice",
       "customer_terms": "Terminate for convenience only after 12 months with 60 days' notice",
-      "asymmetry_summary": "Only the Provider can terminate for convenience with a much shorter notice period.",
+      "asymmetry_summary": "Only the Provider can terminate at will with short notice.",
       "page": 3
     },
     {
-      "title": "Asymmetric indemnification obligations favoring the Provider",
-      "provider_terms": "Defend Customer against IP claims",
-      "customer_terms": "Defend Provider against claims from Customer Data",
-      "asymmetry_summary": "Only the Customer must defend the Provider against claims related to its own data.",
+      "title": "Provider's liability capped at fees paid in last three months; excludes indirect damages",
+      "provider_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+      "customer_terms": "Liability capped at fees paid in last three months and excludes indirect damages",
+      "asymmetry_summary": "Both parties have the same cap, but the exclusion of indirect damages disproportionately affects the Customer.",
+      "page": 3
+    },
+    {
+      "title": "Confidentiality obligations are mutual but limited in scope",
+      "provider_terms": "Ability to disclose information if it is already known or public",
+      "customer_terms": "Must protect Provider's confidential information",
+      "asymmetry_summary": "The Provider has more leeway to disclose information than the Customer.",
+      "page": 2
+    },
+    {
+      "title": "Customer must defend Provider against claims from Customer Data",
+      "provider_terms": "Provider is defended against claims related to the Services' infringement",
+      "customer_terms": "Customer must defend Provider against claims from Customer Data",
+      "asymmetry_summary": "Only the Customer has a duty to defend the Provider against claims.",
       "page": 3
     },
     {
       "title": "Customer can audit once a year with 20 days' notice; Provider can substitute with third-party reports",
       "provider_terms": "Can substitute audits with third-party reports",
       "customer_terms": "Can audit once a year with 20 days' notice",
-      "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, while the Customer's audit frequency is restricted.",
+      "asymmetry_summary": "The Provider has the right to limit audits through third-party reports, reducing the Customer's direct oversight.",
       "page": 5
     },
     {
@@ -1750,8 +1764,8 @@
     {
       "title": "Customer cannot solicit Provider's employees for 24 months after contract ends",
       "provider_terms": "",
-      "customer_terms": "Cannot solicit Provider's employees for 24 months after contract ends",
-      "asymmetry_summary": "Only the Customer is restricted from hiring, with no corresponding obligation on the Provider.",
+      "customer_terms": "Cannot solicit Provider's employees for 24 months",
+      "asymmetry_summary": "Only the Customer is restricted from soliciting employees, while the Provider has no similar obligation.",
       "page": 3
     }
   ],
@@ -2505,16 +2519,16 @@
       },
       {
         "id": "finding-001",
-        "label": "Provider can terminate for convenience on 15 days' notice; Customer must wait 60 days after 12 months",
+        "label": "Provider can terminate for convenience with short notice; Customer's termination rights are limited",
         "node_type": "risk_finding",
         "properties": {
           "node_type": "risk_finding",
-          "label": "Provider can terminate for convenience on 15 days' notice; Customer must wait 60 days after 12 months",
+          "label": "Provider can terminate for convenience with short notice; Customer's termination rights are limited",
           "severity": "high",
           "bucket": "deal_breaker",
           "category": "termination",
-          "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may terminate for convenience only after the first 12 months of the Term and upon 60 days' written notice.",
-          "plain_english": "The provider can leave with just two weeks' notice, but you have to wait a year and give two months' notice to exit."
+          "claim": "The Provider may terminate for convenience at any time upon 15 days' written notice, while the Customer may only terminate for convenience after the first 12 months of the Term and upon 60 days' written notice.",
+          "plain_english": "The provider can end the contract with just two weeks' notice, while you have to wait a year and give two months' notice to leave."
         }
       },
       {
@@ -2550,7 +2564,7 @@
           "severity": "high",
           "bucket": "watch_out",
           "category": "limitation of liability",
-          "claim": "Each party's aggregate liability is limited to the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
+          "claim": "Each party's aggregate liability is capped at the fees paid or payable by Customer to Provider during the three months preceding the event giving rise to the claim, and neither party shall be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, or data.",
           "plain_english": "If something goes wrong, the most you can recover is what you paid in the last three months, and you can't claim for lost profits or other indirect damages."
         }
       },
@@ -2591,16 +2605,16 @@
       },
       {
         "id": "finding-003",
-        "label": "Provider may retain backups for up to 180 days after deletion from production systems",
+        "label": "Provider may retain backups for 180 days after deletion from production systems",
         "node_type": "risk_finding",
         "properties": {
           "node_type": "risk_finding",
-          "label": "Provider may retain backups for up to 180 days after deletion from production systems",
+          "label": "Provider may retain backups for 180 days after deletion from production systems",
           "severity": "medium",
           "bucket": "watch_out",
           "category": "data retention",
           "claim": "The Provider may retain backup copies of Customer Data for up to 180 days after deletion from production systems.",
-          "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if not properly secured."
+          "plain_english": "The provider can keep backups of your data for up to 180 days after you delete it, which could be a risk if that data is sensitive."
         }
       },
       {
@@ -2649,7 +2663,7 @@
           "bucket": "protection",
           "category": "subcontracting",
           "claim": "Provider may use subcontractors to process Customer Data and remains responsible for the acts and omissions of its subcontractors to the same extent as if those acts or omissions were performed by Provider.",
-          "plain_english": "The provider can hire subcontractors, but if they make mistakes, the provider is still responsible."
+          "plain_english": "The provider can hire subcontractors, but they are still responsible for their mistakes."
         }
       },
       {
@@ -2703,11 +2717,11 @@
       },
       {
         "id": "finding-006",
-        "label": "Customer retains ownership of its data; Provider retains ownership of its services and technology",
+        "label": "Customer retains ownership of Customer Data; Provider retains ownership of Services and technology",
         "node_type": "protection",
         "properties": {
           "node_type": "protection",
-          "label": "Customer retains ownership of its data; Provider retains ownership of its services and technology",
+          "label": "Customer retains ownership of Customer Data; Provider retains ownership of Services and technology",
           "severity": "low",
           "bucket": "protection",
           "category": "intellectual property",
@@ -2740,16 +2754,16 @@
       },
       {
         "id": "finding-007",
-        "label": "Confidentiality obligations bind both parties equally",
-        "node_type": "protection",
+        "label": "Confidentiality obligations are mutual but limited in scope",
+        "node_type": "risk_finding",
         "properties": {
-          "node_type": "protection",
-          "label": "Confidentiality obligations bind both parties equally",
-          "severity": "low",
-          "bucket": "protection",
+          "node_type": "risk_finding",
+          "label": "Confidentiality obligations are mutual but limited in scope",
+          "severity": "medium",
+          "bucket": "watch_out",
           "category": "confidentiality",
-          "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement.",
-          "plain_english": "Both you and the provider must keep each other's confidential information safe."
+          "claim": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care, but the confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known or becomes public without breach.",
+          "plain_english": "Both sides must keep each other's confidential information safe, but there are loopholes that could let the Provider share your information without penalty."
         }
       },
       {
@@ -2777,16 +2791,16 @@
       },
       {
         "id": "finding-008",
-        "label": "Asymmetric indemnification obligations favoring the Provider",
+        "label": "Customer must defend Provider against claims from Customer Data",
         "node_type": "risk_finding",
         "properties": {
           "node_type": "risk_finding",
-          "label": "Asymmetric indemnification obligations favoring the Provider",
-          "severity": "high",
-          "bucket": "deal_breaker",
+          "label": "Customer must defend Provider against claims from Customer Data",
+          "severity": "medium",
+          "bucket": "watch_out",
           "category": "indemnification",
-          "claim": "The Provider must defend the Customer against third-party claims for intellectual property infringement, while the Customer must defend the Provider against claims arising from Customer Data or unlawful use of the Services.",
-          "plain_english": "The provider must defend you against claims about their service, but you have to defend them against claims related to your data."
+          "claim": "Customer must defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, while Provider only defends Customer against claims related to the Services' infringement of third-party rights.",
+          "plain_english": "You have to defend the provider if there are claims related to your data, but the provider only has to defend you if their service infringes someone else's rights."
         }
       },
       {
@@ -2809,7 +2823,7 @@
           "node_type": "evidence",
           "label": "chunk-0009",
           "page_number": 3,
-          "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider."
+          "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer."
         }
       },
       {
@@ -2823,7 +2837,7 @@
           "bucket": "watch_out",
           "category": "audit rights",
           "claim": "Customer may audit Provider's compliance with security obligations no more than once per calendar year and upon 20 business days' prior written notice. Provider may satisfy the request by providing an independent third-party security report.",
-          "plain_english": "You can only audit the provider once a year with 20 days' notice, and they can use third-party reports instead of letting you inspect directly."
+          "plain_english": "You can only check on the Provider's security once a year with 20 days' notice, and they can use third-party reports instead of letting you audit directly."
         }
       },
       {
@@ -2905,11 +2919,11 @@
         "properties": {
           "node_type": "risk_finding",
           "label": "Provider may suspend services for late payment; interest on overdue amounts",
-          "severity": "high",
+          "severity": "medium",
           "bucket": "watch_out",
           "category": "payment terms",
-          "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing Customer with at least 7 days’ written notice.",
-          "plain_english": "If you don't pay your invoice within 30 days, the provider can suspend your access after giving you a week's notice, and you'll also owe interest on late payments."
+          "claim": "Invoices are payable within 30 days of receipt, and Provider may suspend access for invoices more than 15 days overdue after providing at least 7 days' written notice.",
+          "plain_english": "If you don't pay your invoice within 30 days, the provider can charge interest and suspend your access if it's more than 15 days late."
         }
       },
       {
@@ -2945,8 +2959,8 @@
           "severity": "medium",
           "bucket": "watch_out",
           "category": "non-solicitation",
-          "claim": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services.",
-          "plain_english": "You can't hire any of the provider's key employees for two years after the contract ends."
+          "claim": "The Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services during the Term and for 24 months thereafter.",
+          "plain_english": "You can't hire any of the Provider's key employees for two years after the contract ends."
         }
       },
       {
@@ -2969,7 +2983,7 @@
           "node_type": "evidence",
           "label": "chunk-0012",
           "page_number": 3,
-          "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services."
+          "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees."
         }
       },
       {
@@ -3236,7 +3250,7 @@
       {
         "source": "party-customer",
         "target": "finding-007",
-        "relationship": "BENEFITS_FROM",
+        "relationship": "EXPOSED_TO_RISK",
         "page_number": null,
         "chunk_id": null,
         "section": null,
@@ -3470,7 +3484,7 @@
       {
         "source": "party-provider",
         "target": "finding-007",
-        "relationship": "COMMITS_PROTECTION",
+        "relationship": "IMPOSES_RISK",
         "page_number": null,
         "chunk_id": null,
         "section": null,
@@ -3855,22 +3869,22 @@
         "quote": "Each Party shall protect the other Party’s Confidential Information using at least reasonable care and shall use such information only to perform or receive rights under this Agreement."
       },
       {
+        "source": "finding-007",
+        "target": "evidence-chunk-0006",
+        "relationship": "SUPPORTED_BY",
+        "page_number": 2,
+        "chunk_id": "chunk-0006",
+        "section": null,
+        "quote": "The confidentiality obligations do not apply to information that the receiving Party can demonstrate was already lawfully known, becomes public without breach, is independently developed, or is lawfully received from a third party without a duty of confidentiality."
+      },
+      {
         "source": "finding-008",
         "target": "clause-indemnification",
         "relationship": "FLAGGED_CLAUSE",
         "page_number": 3,
         "chunk_id": null,
         "section": "8. INDEMNIFICATION",
-        "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider."
-      },
-      {
-        "source": "finding-008",
-        "target": "evidence-chunk-0009",
-        "relationship": "SUPPORTED_BY",
-        "page_number": 3,
-        "chunk_id": "chunk-0009",
-        "section": null,
-        "quote": "Provider shall defend Customer against a third-party claim alleging that the Services, when used as permitted by this Agreement, infringe a third party’s registered intellectual property right, and shall pay damages finally awarded or settlements approved by Provider."
+        "quote": "Customer shall defend Provider against third-party claims arising from Customer Data or Customer’s unlawful use of the Services, and shall pay damages finally awarded or settlements approved by Customer."
       },
       {
         "source": "finding-008",
@@ -3969,7 +3983,7 @@
         "page_number": 3,
         "chunk_id": null,
         "section": "11. NON-SOLICITATION",
-        "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services."
+        "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees."
       },
       {
         "source": "finding-012",
@@ -3978,7 +3992,7 @@
         "page_number": 3,
         "chunk_id": "chunk-0012",
         "section": null,
-        "quote": "During the Term and for 24 months thereafter, Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services."
+        "quote": "Customer shall not directly or indirectly solicit for employment any employee of Provider who materially participated in delivering the Services. This restriction shall not apply to general advertisements not specifically targeted at Provider employees."
       },
       {
         "source": "gap-disaster-recovery-sla",
@@ -4189,7 +4203,7 @@
     {
       "target_area": "Service Levels & Credits",
       "outcome": "not_found",
-      "reasoning": "None of the supplied evidence mentions specific service levels, response or resolution times, or remedies such as service credits or termination rights related to missed service levels."
+      "reasoning": "None of the supplied evidence mentions specific service levels, response or resolution times, or remedies for missed service levels."
     }
   ],
   "pipeline_version": "2.8"

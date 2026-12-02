@@ -1,0 +1,900 @@
+{
+  "average": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "bucket_accuracy": 0.9722222222222222,
+    "absent_ok": 1.0,
+    "checklist_accuracy": 1.0,
+    "facts_accuracy": 1.0,
+    "grounded_rate": 1.0,
+    "health_score": 28.333333333333332,
+    "protections": 1.3333333333333333,
+    "dropped_findings": 0.0,
+    "health_ok": 1.0
+  },
+  "results": [
+    {
+      "document": "QA_Test_Contract_Northwind_HarborQuill.pdf",
+      "pipeline_version": "2.8",
+      "metrics": {
+        "recall": 1.0,
+        "precision": 1.0,
+        "bucket_accuracy": 1.0,
+        "absent_ok": 1.0,
+        "checklist_accuracy": 1.0,
+        "facts_accuracy": 1.0,
+        "grounded_rate": 1.0,
+        "health_score": 17.5,
+        "health_ok": true,
+        "protections": 1,
+        "dropped_findings": 0
+      },
+      "areas": [
+        {
+          "area": "termination",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "liability",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "data_retention",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "subcontracting",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "renewal",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out",
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "publicity",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "ip_ownership",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "confidentiality",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out",
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "indemnification",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "fees_payment",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "watch_out",
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "non_solicitation",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "service_levels",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "protection"
+          ],
+          "expected": [
+            "protection"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        }
+      ],
+      "absent": [
+        {
+          "area": "audit_rights",
+          "reported_not_found": true,
+          "wrongly_flagged": [],
+          "ok": true
+        }
+      ],
+      "extras": [],
+      "false_positives": [],
+      "checklist": [
+        {
+          "check": "Disaster Recovery SLA & RTO/RPO",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Maximum Security Incident Notification Window",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Affirmative Data Deletion & Certification",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Advance Notice of New Subprocessors",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Termination Right for Extended Force Majeure",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Customer Convenience Termination Parity",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Cyber Liability & E&O Insurance Commitments",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Confidentiality Clause",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Limitation of Liability Clause",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Termination Clause",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Cap on Price Increases",
+          "expected": [
+            "VAGUE"
+          ],
+          "got": "VAGUE",
+          "ok": true
+        }
+      ],
+      "facts": [
+        {
+          "fact": "contract_type",
+          "expected": "services",
+          "got": "services",
+          "ok": true
+        },
+        {
+          "fact": "is_template",
+          "expected": false,
+          "got": false,
+          "ok": true
+        },
+        {
+          "fact": "effective_date",
+          "expected": "1 January 2027",
+          "got": "1 January 2027",
+          "ok": true
+        },
+        {
+          "fact": "customer",
+          "expected": "Harbor Quill Retail Inc.",
+          "got": "Harbor Quill Retail Inc.",
+          "ok": true
+        },
+        {
+          "fact": "provider",
+          "expected": "Northwind Lattice Systems Pvt. Ltd.",
+          "got": "Northwind Lattice Systems Pvt. Ltd.",
+          "ok": true
+        },
+        {
+          "fact": "signature_status",
+          "expected": "PARTIALLY_EXECUTED",
+          "got": "PARTIALLY_EXECUTED",
+          "ok": true
+        },
+        {
+          "fact": "fee_table_rows",
+          "expected": 4,
+          "got": 4,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "document": "QA_Hard_Contract.pdf",
+      "pipeline_version": "2.8",
+      "metrics": {
+        "recall": 1.0,
+        "precision": 1.0,
+        "bucket_accuracy": 1.0,
+        "absent_ok": 1.0,
+        "checklist_accuracy": 1.0,
+        "facts_accuracy": 1.0,
+        "grounded_rate": 1.0,
+        "health_score": 17.5,
+        "health_ok": true,
+        "protections": 1,
+        "dropped_findings": 0
+      },
+      "areas": [
+        {
+          "area": "termination",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "liability",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "data_retention",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "subcontracting",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "renewal",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out",
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "publicity",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "ip_ownership",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "confidentiality",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out",
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "indemnification",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "fees_payment",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "watch_out",
+            "deal_breaker"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "non_solicitation",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "service_levels",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "protection"
+          ],
+          "expected": [
+            "protection"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        }
+      ],
+      "absent": [
+        {
+          "area": "audit_rights",
+          "reported_not_found": true,
+          "wrongly_flagged": [],
+          "ok": true
+        }
+      ],
+      "extras": [],
+      "false_positives": [],
+      "checklist": [
+        {
+          "check": "Disaster Recovery SLA & RTO/RPO",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Maximum Security Incident Notification Window",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Affirmative Data Deletion & Certification",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Advance Notice of New Subprocessors",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Termination Right for Extended Force Majeure",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Customer Convenience Termination Parity",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Cyber Liability & E&O Insurance Commitments",
+          "expected": [
+            "MISSING"
+          ],
+          "got": "MISSING",
+          "ok": true
+        },
+        {
+          "check": "Confidentiality Clause",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Limitation of Liability Clause",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Termination Clause",
+          "expected": [
+            "PRESENT"
+          ],
+          "got": "PRESENT",
+          "ok": true
+        },
+        {
+          "check": "Cap on Price Increases",
+          "expected": [
+            "VAGUE"
+          ],
+          "got": "VAGUE",
+          "ok": true
+        }
+      ],
+      "facts": [
+        {
+          "fact": "contract_type",
+          "expected": "services",
+          "got": "services",
+          "ok": true
+        },
+        {
+          "fact": "is_template",
+          "expected": false,
+          "got": false,
+          "ok": true
+        },
+        {
+          "fact": "effective_date",
+          "expected": "1 January 2027",
+          "got": "1 January 2027",
+          "ok": true
+        },
+        {
+          "fact": "customer",
+          "expected": "Harbor Quill Retail Inc.",
+          "got": "Harbor Quill Retail Inc.",
+          "ok": true
+        },
+        {
+          "fact": "provider",
+          "expected": "Northwind Lattice Systems Pvt. Ltd.",
+          "got": "Northwind Lattice Systems Pvt. Ltd.",
+          "ok": true
+        },
+        {
+          "fact": "signature_status",
+          "expected": "UNEXECUTED_DRAFT",
+          "got": "UNEXECUTED_DRAFT",
+          "ok": true
+        },
+        {
+          "fact": "fee_table_rows",
+          "expected": 4,
+          "got": 4,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "document": "sample_contract.pdf",
+      "pipeline_version": "2.8",
+      "metrics": {
+        "recall": 1.0,
+        "precision": 1.0,
+        "bucket_accuracy": 0.9166666666666666,
+        "absent_ok": 1.0,
+        "checklist_accuracy": null,
+        "facts_accuracy": 1.0,
+        "grounded_rate": 1.0,
+        "health_score": 50.0,
+        "health_ok": true,
+        "protections": 2,
+        "dropped_findings": 0
+      },
+      "areas": [
+        {
+          "area": "termination",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "deal_breaker"
+          ],
+          "expected": [
+            "deal_breaker",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "liability",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "data_retention",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out",
+            "protection"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "renewal",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "publicity",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "non_solicitation",
+          "optional": false,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "ip_ownership",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "protection"
+          ],
+          "expected": [
+            "protection"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "confidentiality",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "protection"
+          ],
+          "bucket_ok": false,
+          "duplicates": 0
+        },
+        {
+          "area": "indemnification",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "protection",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "audit_rights",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "protection",
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "service_levels",
+          "optional": true,
+          "found": false,
+          "buckets": [],
+          "expected": [
+            "watch_out",
+            "protection"
+          ],
+          "bucket_ok": false,
+          "duplicates": 0
+        },
+        {
+          "area": "fees_payment",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "watch_out"
+          ],
+          "expected": [
+            "watch_out"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        },
+        {
+          "area": "subcontracting",
+          "optional": true,
+          "found": true,
+          "buckets": [
+            "protection"
+          ],
+          "expected": [
+            "protection"
+          ],
+          "bucket_ok": true,
+          "duplicates": 0
+        }
+      ],
+      "absent": [],
+      "extras": [],
+      "false_positives": [],
+      "checklist": [],
+      "facts": [
+        {
+          "fact": "contract_type",
+          "expected": "services",
+          "got": "services",
+          "ok": true
+        },
+        {
+          "fact": "is_template",
+          "expected": false,
+          "got": false,
+          "ok": true
+        },
+        {
+          "fact": "customer",
+          "expected": "Northstar Analytics Pvt. Ltd.",
+          "got": "Northstar Analytics Pvt. Ltd.",
+          "ok": true
+        },
+        {
+          "fact": "provider",
+          "expected": "Meridian Cloud Systems Pvt. Ltd.",
+          "got": "Meridian Cloud Systems Pvt. Ltd.",
+          "ok": true
+        },
+        {
+          "fact": "signature_status",
+          "expected": "UNEXECUTED_DRAFT",
+          "got": "UNEXECUTED_DRAFT",
+          "ok": true
+        },
+        {
+          "fact": "fee_table_rows",
+          "expected": 3,
+          "got": 3,
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

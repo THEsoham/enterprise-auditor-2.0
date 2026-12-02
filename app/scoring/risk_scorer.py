@@ -90,6 +90,25 @@ class RiskScorer:
         quotes = [q for q in quotes if q.strip()]
         return bool(quotes) and all(cls.MUTUAL_WORDING.search(q) for q in quotes)
 
+    # "Provider shall defend Customer ..." / "Customer shall indemnify Provider ..."
+    # Up to five words may sit between ("will, at its own cost, defend"), but none may negate it
+    _INDEMNITY_DUTY = (r"\s+(?:shall|will|must|agrees\s+to),?\s+"
+                       r"(?:(?!(?:not|no|never|neither)\b)[\w']+,?\s+){0,5}?(?:defend|indemnif|hold\s+harmless)")
+    PROVIDER_INDEMNITY = re.compile(
+        r"\b(?:provider|vendor|supplier|seller|licensor|contractor|consultant)" + _INDEMNITY_DUTY, re.I)
+    CUSTOMER_INDEMNITY = re.compile(
+        r"\b(?:customer|client|buyer|purchaser|licensee)" + _INDEMNITY_DUTY, re.I)
+
+    @classmethod
+    def is_reciprocal_indemnity(cls, finding: dict) -> bool:
+        """
+        True when the quotes show BOTH sides taking on a defend/indemnify duty. Each side covering
+        the claims it controls (the Provider: IP infringement; the Customer: its own data) is market
+        standard, even though the two duties cover different claims.
+        """
+        text = " ".join(str(e.get("quote") or "") for e in finding.get("evidence") or [] if isinstance(e, dict))
+        return bool(cls.PROVIDER_INDEMNITY.search(text) and cls.CUSTOMER_INDEMNITY.search(text))
+
     def classify_bucket(
         self,
         finding: dict,
@@ -119,8 +138,9 @@ class RiskScorer:
             return "deal_breaker"
 
         # When every quote binds both sides ("each Party's liability", "neither Party"), the clause
-        # is mutual: it can be a watch-out (a low cap), but not a deal-breaker for being one-sided
-        if self.is_mutual(finding):
+        # is mutual: it can be a watch-out (a low cap), but not a deal-breaker for being one-sided.
+        # The same holds for indemnities that both sides give.
+        if self.is_mutual(finding) or self.is_reciprocal_indemnity(finding):
             return "watch_out"
 
         # Asymmetry alone is common; a high-severity finding also needs deal-breaker wording
