@@ -1324,7 +1324,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await fetch("/api/debate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: topic.query, max_rounds: rounds }),
+        // Name the contract on screen: the server's search index may hold another visitor's
+        body: JSON.stringify({ query: topic.query, max_rounds: rounds, document: auditData?.document_name || null }),
         signal,
       });
       if (!res.ok) {

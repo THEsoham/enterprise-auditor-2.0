@@ -4487,3 +4487,46 @@ section[id] {
   color: var(--text-dim);
   text-transform: uppercase;
 }
+
+/* Phones and narrow windows: the console header wraps instead of running off-screen.
+   Row 1 holds the brand and the Upload / Exit buttons; row 2 holds the tabs, which scroll
+   sideways if they still do not fit. */
+@media (max-width: 760px) {
+  .workspace-nav-inner {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 8px 12px 6px;
+  }
+
+  .workspace-nav-right {
+    margin-left: auto;
+    gap: 8px;
+  }
+
+  .workspace-nav-right .search-box-wrap {
+    display: none;
+  }
+
+  .workspace-tabs-list {
+    order: 3;
+    flex: 1 0 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 0 2px;
+  }
+
+  .workspace-tabs-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .landing-header-inner {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  #btn-landing-nav-upload {
+    display: none;
+  }
+}

@@ -93,8 +93,18 @@ READING THE EVIDENCE
 - Read the whole clause before judging it, including chunks marked "Added as context": they
   hold the rest of a split section, the sections it refers to, and the definitions it uses.
   An exception or a definition elsewhere can reverse a clause's meaning.
-- clause_balance.is_asymmetric is true only when the two parties get materially different
-  rights or obligations under the SAME clause.
+- clause_balance.is_asymmetric is true only when ONE party gets a right, limit or protection
+  that the other party does not get on the same subject, to the Customer's disadvantage.
+  These are NOT asymmetric and NOT risks in themselves:
+  * terms that bind both sides ("each Party", "either Party", "neither Party"): a mutual
+    liability cap, mutual confidentiality, mutual termination for breach. A low mutual cap
+    can still be a watch-out for its amount, but it is not one-sided;
+  * each party keeping what it brings: the Customer owns its data, the Provider owns its
+    software. That is a protection for the Customer, not a risk;
+  * indemnities where each side covers the risks it controls (the Provider: IP infringement
+    by its service; the Customer: its own data and unlawful use). That is market standard.
+  Standard exceptions (information already public or independently developed) do not make
+  confidentiality one-sided.
 - confidence: how sure you are the finding is correct and fairly stated (0.0 to 1.0).
 - plain_english and why_flagged must say correctly WHICH party gets each right, cap or duty.
   Re-read them against the quotes before answering: "the Provider's liability is capped while

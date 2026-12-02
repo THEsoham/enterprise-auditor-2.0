@@ -60,19 +60,22 @@ def _text(finding: dict) -> str:
     return f"{finding.get('title', '')} {finding.get('category', '')}".lower()
 
 
+def _keyword_hit(group: dict, text: str) -> bool:
+    # A keyword must start a word: "fee" matches "fees" but not "coffee"
+    return any(re.search(rf"\b{re.escape(k)}", text) for k in group.get("keywords", []))
+
+
 def match_area(finding: dict, groups: list[dict]) -> dict | None:
-    """The area this finding is mainly about: its first evidence clause, else keywords."""
-    clauses = _clauses(finding)
-    for number in clauses[:1]:
-        for group in groups:
-            if number in group.get("clauses", []):
-                return group
+    """
+    The area this finding is mainly about: the area of its first evidence clause (by keywords
+    when several areas share that clause, e.g. 4.2 subcontracting and 4.4 backups), else keywords.
+    """
     text = _text(finding)
-    for group in groups:
-        # A keyword must start a word: "fee" matches "fees" but not "coffee"
-        if any(re.search(rf"\b{re.escape(k)}", text) for k in group.get("keywords", [])):
-            return group
-    return None
+    for number in _clauses(finding)[:1]:
+        candidates = [g for g in groups if number in g.get("clauses", [])]
+        if candidates:
+            return next((g for g in candidates if _keyword_hit(g, text)), candidates[0])
+    return next((g for g in groups if _keyword_hit(g, text)), None)
 
 
 # ---------- scoring ----------
@@ -86,7 +89,11 @@ def unwrap(report: dict) -> dict:
 def score_report(report: dict, truth: dict, doc: dict) -> dict:
     report = unwrap(report)
     findings = report.get("findings") or []
-    areas, extras, absent = truth["areas"], truth["acceptable_extras"], truth["absent_areas"]
+    # A document may override the shared lists (a balanced contract expects different answers)
+    areas = doc.get("areas", truth["areas"])
+    extras = doc.get("acceptable_extras", truth["acceptable_extras"])
+    absent = doc.get("absent_areas", truth["absent_areas"])
+    expected_checklist = doc.get("missing_checklist", truth["missing_checklist"])
 
     by_area: dict[str, list[dict]] = {a["id"]: [] for a in areas}
     extra_hits, false_positives = [], []
@@ -106,6 +113,7 @@ def score_report(report: dict, truth: dict, doc: dict) -> dict:
         buckets = [h.get("bucket") for h in hits]
         area_rows.append({
             "area": a["id"],
+            "optional": bool(a.get("optional")),
             "found": bool(hits),
             "buckets": buckets,
             "expected": a["buckets"],
@@ -124,7 +132,7 @@ def score_report(report: dict, truth: dict, doc: dict) -> dict:
 
     statuses = {m.get("title"): m.get("status") for m in report.get("missing_clauses") or []}
     checklist = [{"check": name, "expected": ok, "got": statuses.get(name), "ok": statuses.get(name) in ok}
-                 for name, ok in truth["missing_checklist"].items()]
+                 for name, ok in expected_checklist.items()]
 
     profile, parties = report.get("contract_profile") or {}, report.get("parties") or {}
     expected_facts = doc["facts"]
@@ -135,27 +143,33 @@ def score_report(report: dict, truth: dict, doc: dict) -> dict:
         "customer": parties.get("customer"),
         "provider": parties.get("provider"),
         "signature_status": (report.get("signature_status") or {}).get("overall_status"),
-        "fee_table_rows": max((len(t.get("rows") or []) for t in report.get("tables") or []), default=0),
+        # Rows of the table whose header mentions fees (not, say, the signature block)
+        "fee_table_rows": max((len(t.get("rows") or []) for t in report.get("tables") or []
+                               if re.search(r"fee|price|charge", " ".join(map(str, t.get("headers") or [])), re.I)),
+                              default=0),
     }
     facts = [{"fact": k, "expected": v, "got": got_facts.get(k), "ok": got_facts.get(k) == v}
              for k, v in expected_facts.items()]
 
     quotes = [e for f in findings for e in f.get("evidence") or []]
-    found = sum(r["found"] for r in area_rows)
+    required = [r for r in area_rows if not r["optional"]]
+    found_rows = [r for r in area_rows if r["found"]]
     relevant = len(findings) - len(false_positives)
     summary = report.get("summary") or {}
     health = summary.get("health_score")
 
     metrics = {
-        "recall": found / len(areas),
+        # Optional areas (balanced clauses) do not count towards recall, but their labels do
+        "recall": sum(r["found"] for r in required) / len(required) if required else 1.0,
         "precision": relevant / len(findings) if findings else 0.0,
-        "bucket_accuracy": sum(r["bucket_ok"] for r in area_rows) / found if found else 0.0,
+        "bucket_accuracy": sum(r["bucket_ok"] for r in found_rows) / len(found_rows) if found_rows else 0.0,
         "absent_ok": sum(r["ok"] for r in absent_rows) / len(absent_rows) if absent_rows else 1.0,
-        "checklist_accuracy": sum(c["ok"] for c in checklist) / len(checklist),
+        "checklist_accuracy": sum(c["ok"] for c in checklist) / len(checklist) if checklist else None,
         "facts_accuracy": sum(f["ok"] for f in facts) / len(facts),
         "grounded_rate": sum(bool(q.get("grounded")) for q in quotes) / len(quotes) if quotes else 0.0,
         "health_score": health,
-        "health_ok": health is not None and health <= doc["health_score_max"],
+        "health_ok": health is not None
+        and doc.get("health_score_min", 0) <= health <= doc["health_score_max"],
         "protections": summary.get("protections_count", 0),
         "dropped_findings": len(report.get("dropped_findings") or []),
     }
@@ -203,9 +217,9 @@ def print_result(result: dict) -> None:
     print(f"\n=== {result['document']}  (pipeline {result['pipeline_version']}) ===")
     print("  " + "  ".join(f"{k}={_fmt(k, m[k])}" for k in METRIC_ORDER))
     for r in result["areas"]:
-        if not r["found"]:
+        if not r["found"] and not r["optional"]:
             print(f"  MISSED     {r['area']}")
-        elif not r["bucket_ok"]:
+        elif r["found"] and not r["bucket_ok"]:
             print(f"  BUCKET     {r['area']}: got {r['buckets'][0]}, expected {' / '.join(r['expected'])}")
         if r["duplicates"]:
             print(f"  DUPLICATE  {r['area']}: {r['duplicates'] + 1} findings")

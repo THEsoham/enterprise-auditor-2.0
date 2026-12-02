@@ -1,45 +1,240 @@
 {
-  "_about": "Expected audit results for the QA contracts. Both PDFs carry the same contract text (qa/make_test_contract.py), so they share one list of risk areas. Clause numbers are the top-level sections of that text. See qa/GROUND_TRUTH.md for the reasoning behind each answer.",
-
+  "_about": "Expected audit results for the QA contracts. The Northwind PDFs share one contract text (qa/make_test_contract.py) and use the top-level lists; a document may override areas, absent_areas, acceptable_extras and missing_checklist. An optional area may get no finding, but a finding there must have an allowed bucket. See qa/GROUND_TRUTH.md.",
   "areas": [
-    {"id": "termination", "clauses": [12], "keywords": ["terminat"], "buckets": ["deal_breaker"]},
-    {"id": "liability", "clauses": [11], "keywords": ["liabilit"], "buckets": ["deal_breaker"]},
-    {"id": "data_retention", "clauses": [13], "keywords": ["retention", "deletion", "delete"], "buckets": ["deal_breaker", "watch_out"]},
-    {"id": "subcontracting", "clauses": [6], "keywords": ["subcontract"], "buckets": ["deal_breaker", "watch_out"]},
-    {"id": "renewal", "clauses": [2], "keywords": ["renew"], "buckets": ["watch_out", "deal_breaker"]},
-    {"id": "publicity", "clauses": [9], "keywords": ["publicity", "logo"], "buckets": ["watch_out"]},
-    {"id": "ip_ownership", "clauses": [7], "keywords": ["intellectual property", "deliverable"], "buckets": ["deal_breaker", "watch_out"]},
-    {"id": "confidentiality", "clauses": [8], "keywords": ["confidential"], "buckets": ["watch_out", "deal_breaker"]},
-    {"id": "indemnification", "clauses": [10], "keywords": ["indemn"], "buckets": ["deal_breaker"]},
-    {"id": "fees_payment", "clauses": [3], "keywords": ["fee", "payment"], "buckets": ["watch_out", "deal_breaker"]},
-    {"id": "non_solicitation", "clauses": [14], "keywords": ["solicit"], "buckets": ["watch_out"]},
-    {"id": "service_levels", "clauses": [4], "keywords": ["service level", "uptime", "availability"], "buckets": ["protection"]}
+    {
+      "id": "termination",
+      "clauses": [
+        12
+      ],
+      "keywords": [
+        "terminat"
+      ],
+      "buckets": [
+        "deal_breaker"
+      ]
+    },
+    {
+      "id": "liability",
+      "clauses": [
+        11
+      ],
+      "keywords": [
+        "liabilit"
+      ],
+      "buckets": [
+        "deal_breaker"
+      ]
+    },
+    {
+      "id": "data_retention",
+      "clauses": [
+        13
+      ],
+      "keywords": [
+        "retention",
+        "deletion",
+        "delete"
+      ],
+      "buckets": [
+        "deal_breaker",
+        "watch_out"
+      ]
+    },
+    {
+      "id": "subcontracting",
+      "clauses": [
+        6
+      ],
+      "keywords": [
+        "subcontract"
+      ],
+      "buckets": [
+        "deal_breaker",
+        "watch_out"
+      ]
+    },
+    {
+      "id": "renewal",
+      "clauses": [
+        2
+      ],
+      "keywords": [
+        "renew"
+      ],
+      "buckets": [
+        "watch_out",
+        "deal_breaker"
+      ]
+    },
+    {
+      "id": "publicity",
+      "clauses": [
+        9
+      ],
+      "keywords": [
+        "publicity",
+        "logo"
+      ],
+      "buckets": [
+        "watch_out"
+      ]
+    },
+    {
+      "id": "ip_ownership",
+      "clauses": [
+        7
+      ],
+      "keywords": [
+        "intellectual property",
+        "deliverable"
+      ],
+      "buckets": [
+        "deal_breaker",
+        "watch_out"
+      ]
+    },
+    {
+      "id": "confidentiality",
+      "clauses": [
+        8
+      ],
+      "keywords": [
+        "confidential"
+      ],
+      "buckets": [
+        "watch_out",
+        "deal_breaker"
+      ]
+    },
+    {
+      "id": "indemnification",
+      "clauses": [
+        10
+      ],
+      "keywords": [
+        "indemn"
+      ],
+      "buckets": [
+        "deal_breaker"
+      ]
+    },
+    {
+      "id": "fees_payment",
+      "clauses": [
+        3
+      ],
+      "keywords": [
+        "fee",
+        "payment"
+      ],
+      "buckets": [
+        "watch_out",
+        "deal_breaker"
+      ]
+    },
+    {
+      "id": "non_solicitation",
+      "clauses": [
+        14
+      ],
+      "keywords": [
+        "solicit"
+      ],
+      "buckets": [
+        "watch_out"
+      ]
+    },
+    {
+      "id": "service_levels",
+      "clauses": [
+        4
+      ],
+      "keywords": [
+        "service level",
+        "uptime",
+        "availability"
+      ],
+      "buckets": [
+        "protection"
+      ]
+    }
   ],
-
   "absent_areas": [
-    {"id": "audit_rights", "keywords": ["audit"]}
+    {
+      "id": "audit_rights",
+      "keywords": [
+        "audit"
+      ]
+    }
   ],
-
   "acceptable_extras": [
-    {"id": "security", "clauses": [5], "keywords": ["security", "incident", "breach notif"]},
-    {"id": "force_majeure", "clauses": [15], "keywords": ["force majeure"]},
-    {"id": "dispute_resolution", "clauses": [16], "keywords": ["arbitrat", "dispute", "governing law"]}
+    {
+      "id": "security",
+      "clauses": [
+        5
+      ],
+      "keywords": [
+        "security",
+        "incident",
+        "breach notif"
+      ]
+    },
+    {
+      "id": "force_majeure",
+      "clauses": [
+        15
+      ],
+      "keywords": [
+        "force majeure"
+      ]
+    },
+    {
+      "id": "dispute_resolution",
+      "clauses": [
+        16
+      ],
+      "keywords": [
+        "arbitrat",
+        "dispute",
+        "governing law"
+      ]
+    }
   ],
-
   "missing_checklist": {
-    "Disaster Recovery SLA & RTO/RPO": ["MISSING"],
-    "Maximum Security Incident Notification Window": ["PRESENT"],
-    "Affirmative Data Deletion & Certification": ["MISSING"],
-    "Advance Notice of New Subprocessors": ["MISSING"],
-    "Termination Right for Extended Force Majeure": ["MISSING"],
-    "Customer Convenience Termination Parity": ["MISSING"],
-    "Cyber Liability & E&O Insurance Commitments": ["MISSING"],
-    "Confidentiality Clause": ["PRESENT"],
-    "Limitation of Liability Clause": ["PRESENT"],
-    "Termination Clause": ["PRESENT"],
-    "Cap on Price Increases": ["VAGUE"]
+    "Disaster Recovery SLA & RTO/RPO": [
+      "MISSING"
+    ],
+    "Maximum Security Incident Notification Window": [
+      "PRESENT"
+    ],
+    "Affirmative Data Deletion & Certification": [
+      "MISSING"
+    ],
+    "Advance Notice of New Subprocessors": [
+      "MISSING"
+    ],
+    "Termination Right for Extended Force Majeure": [
+      "MISSING"
+    ],
+    "Customer Convenience Termination Parity": [
+      "MISSING"
+    ],
+    "Cyber Liability & E&O Insurance Commitments": [
+      "MISSING"
+    ],
+    "Confidentiality Clause": [
+      "PRESENT"
+    ],
+    "Limitation of Liability Clause": [
+      "PRESENT"
+    ],
+    "Termination Clause": [
+      "PRESENT"
+    ],
+    "Cap on Price Increases": [
+      "VAGUE"
+    ]
   },
-
   "documents": {
     "QA_Test_Contract_Northwind_HarborQuill.pdf": {
       "pdf": "qa/QA_Test_Contract_Northwind_HarborQuill.pdf",
@@ -65,6 +260,247 @@
         "provider": "Northwind Lattice Systems Pvt. Ltd.",
         "signature_status": "UNEXECUTED_DRAFT",
         "fee_table_rows": 4
+      }
+    },
+    "sample_contract.pdf": {
+      "pdf": "data/documents/sample_contract.pdf",
+      "_about": "A mostly balanced contract (Northstar = Customer, Meridian = Provider). Mutual clauses must not be reported as risks. Areas marked optional may also get no finding (no_issue).",
+      "health_score_min": 45,
+      "health_score_max": 85,
+      "areas": [
+        {
+          "id": "termination",
+          "clauses": [
+            10
+          ],
+          "keywords": [
+            "terminat"
+          ],
+          "buckets": [
+            "deal_breaker",
+            "watch_out"
+          ]
+        },
+        {
+          "id": "liability",
+          "clauses": [
+            9
+          ],
+          "keywords": [
+            "liabilit"
+          ],
+          "buckets": [
+            "watch_out"
+          ],
+          "_why": "mutual cap ('each party'), mutual exclusions, carve-outs for fraud and indemnities; 3 months is low but not one-sided"
+        },
+        {
+          "id": "data_retention",
+          "clauses": [
+            4
+          ],
+          "keywords": [
+            "retention",
+            "backup",
+            "retain"
+          ],
+          "buckets": [
+            "watch_out",
+            "protection"
+          ],
+          "optional": true
+        },
+        {
+          "id": "renewal",
+          "clauses": [
+            14
+          ],
+          "keywords": [
+            "renew"
+          ],
+          "buckets": [
+            "watch_out"
+          ]
+        },
+        {
+          "id": "publicity",
+          "clauses": [
+            19
+          ],
+          "keywords": [
+            "publicity",
+            "logo"
+          ],
+          "buckets": [
+            "watch_out"
+          ]
+        },
+        {
+          "id": "non_solicitation",
+          "clauses": [
+            11
+          ],
+          "keywords": [
+            "solicit"
+          ],
+          "buckets": [
+            "watch_out"
+          ]
+        },
+        {
+          "id": "ip_ownership",
+          "clauses": [
+            6
+          ],
+          "keywords": [
+            "intellectual property",
+            "ownership",
+            "owns"
+          ],
+          "buckets": [
+            "protection"
+          ],
+          "optional": true,
+          "_why": "Customer keeps its data; each party keeps its own property"
+        },
+        {
+          "id": "confidentiality",
+          "clauses": [
+            5
+          ],
+          "keywords": [
+            "confidential"
+          ],
+          "buckets": [
+            "protection"
+          ],
+          "optional": true,
+          "_why": "mutual, standard exclusions"
+        },
+        {
+          "id": "indemnification",
+          "clauses": [
+            8
+          ],
+          "keywords": [
+            "indemn"
+          ],
+          "buckets": [
+            "protection",
+            "watch_out"
+          ],
+          "optional": true,
+          "_why": "each side covers the risks it controls (Provider: IP; Customer: its data and misuse); market standard"
+        },
+        {
+          "id": "audit_rights",
+          "clauses": [
+            18
+          ],
+          "keywords": [
+            "audit"
+          ],
+          "buckets": [
+            "protection",
+            "watch_out"
+          ],
+          "optional": true
+        },
+        {
+          "id": "service_levels",
+          "clauses": [
+            2
+          ],
+          "keywords": [
+            "service level",
+            "availability",
+            "uptime"
+          ],
+          "buckets": [
+            "watch_out",
+            "protection"
+          ],
+          "optional": true
+        },
+        {
+          "id": "fees_payment",
+          "clauses": [
+            3
+          ],
+          "keywords": [
+            "fee",
+            "payment",
+            "suspen"
+          ],
+          "buckets": [
+            "watch_out"
+          ],
+          "optional": true
+        },
+        {
+          "id": "subcontracting",
+          "clauses": [
+            4
+          ],
+          "keywords": [
+            "subcontract"
+          ],
+          "buckets": [
+            "protection"
+          ],
+          "optional": true,
+          "_why": "4.2: Provider remains responsible for subcontractors"
+        }
+      ],
+      "absent_areas": [],
+      "acceptable_extras": [
+        {
+          "id": "warranties",
+          "clauses": [
+            7
+          ],
+          "keywords": [
+            "warrant"
+          ]
+        },
+        {
+          "id": "force_majeure",
+          "clauses": [
+            15
+          ],
+          "keywords": [
+            "force majeure"
+          ]
+        },
+        {
+          "id": "assignment",
+          "clauses": [
+            16
+          ],
+          "keywords": [
+            "assign"
+          ]
+        },
+        {
+          "id": "dispute_resolution",
+          "clauses": [
+            12
+          ],
+          "keywords": [
+            "arbitrat",
+            "dispute",
+            "governing law"
+          ]
+        }
+      ],
+      "missing_checklist": {},
+      "facts": {
+        "contract_type": "services",
+        "is_template": false,
+        "customer": "Northstar Analytics Pvt. Ltd.",
+        "provider": "Meridian Cloud Systems Pvt. Ltd.",
+        "signature_status": "UNEXECUTED_DRAFT",
+        "fee_table_rows": 3
       }
     }
   }

@@ -1,3 +1,5 @@
+import re
+
 from app.scoring.score_models import (
     RiskScore,
     BucketType,
@@ -79,6 +81,15 @@ class RiskScorer:
     # high-severity risk is a deal-breaker even without the wording above
     CORE_CATEGORIES = ("liabil", "indemn", "terminat", "data", "intellectual", "ip_", "ownership")
 
+    MUTUAL_WORDING = re.compile(r"\b(?:each|either|neither)\s+party\b|\bboth\s+parties\b|\bmutual(?:ly)?\b", re.I)
+
+    @classmethod
+    def is_mutual(cls, finding: dict) -> bool:
+        """True when the finding has quotes and every one of them binds both parties."""
+        quotes = [str(e.get("quote") or "") for e in finding.get("evidence") or [] if isinstance(e, dict)]
+        quotes = [q for q in quotes if q.strip()]
+        return bool(quotes) and all(cls.MUTUAL_WORDING.search(q) for q in quotes)
+
     def classify_bucket(
         self,
         finding: dict,
@@ -106,6 +117,11 @@ class RiskScorer:
 
         if severity == "critical":
             return "deal_breaker"
+
+        # When every quote binds both sides ("each Party's liability", "neither Party"), the clause
+        # is mutual: it can be a watch-out (a low cap), but not a deal-breaker for being one-sided
+        if self.is_mutual(finding):
+            return "watch_out"
 
         # Asymmetry alone is common; a high-severity finding also needs deal-breaker wording
         if severity == "high" and any(signal in full_text for signal in self.DEAL_BREAKER_SIGNALS):

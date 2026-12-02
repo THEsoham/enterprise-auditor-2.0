@@ -369,3 +369,27 @@ def test_service_level_probe_does_not_lead_the_ai_to_call_credits_a_risk():
     assert "only remedy" not in probe["query_template"]
     assert "sole or exclusive remedy" in probe["query_template"]
     assert "not what it leaves out" in FINDING_RULES
+
+
+def test_a_mutual_clause_is_never_a_deal_breaker_for_being_one_sided():
+    # The sample contract's cap reads "EACH PARTY'S AGGREGATE LIABILITY ...": a low cap is a
+    # watch-out, but the AI called it asymmetric and the core-area rule made it a deal-breaker
+    from app.scoring.risk_scorer import RiskScorer
+
+    mutual = {
+        "category": "limitation of liability", "finding_type": "risk",
+        "title": "Liability capped at three months of fees",
+        "clause_balance": {"is_asymmetric": True},
+        "evidence": [
+            {"quote": "EACH PARTY’S AGGREGATE LIABILITY ... SHALL NOT EXCEED THE FEES PAID"},
+            {"quote": "NEITHER PARTY SHALL BE LIABLE FOR INDIRECT DAMAGES"},
+        ],
+    }
+    one_sided = {**mutual, "evidence": [
+        {"quote": "Provider may terminate this Agreement for convenience at any time"},
+        {"quote": "Either Party may terminate for material breach"},
+    ]}
+    scorer = RiskScorer()
+    assert scorer.classify_bucket(mutual, "ACCEPTED", "high", 80) == "watch_out"
+    # One quote binding only one side is enough to keep the escalation
+    assert scorer.classify_bucket(one_sided, "ACCEPTED", "high", 80) == "deal_breaker"

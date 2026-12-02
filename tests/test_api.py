@@ -213,3 +213,57 @@ def test_docx_tables_are_read_from_the_original_file(client):
     converted = next(client.audits[0].parent.glob("msa_*_converted.pdf"))
     with pymupdf.open(converted) as doc:
         assert "Basic | 5,000 | 2.00" in doc[0].get_text("text")
+
+
+def test_upload_over_the_size_limit_is_refused(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_UPLOAD_MB", 0.001)  # about 1 KB
+    res = client.post("/api/upload", files={"file": ("big.txt", b"x" * 5000, "text/plain")})
+    assert res.status_code == 413
+    assert "larger than" in res.json()["detail"]
+    assert client.audits == []
+
+
+def test_pdf_over_the_page_limit_is_refused(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_PDF_PAGES", 2)
+    doc = pymupdf.open()
+    for i in range(3):
+        doc.new_page().insert_text((72, 72), f"Clause {i}")
+    res = client.post("/api/upload", files={"file": ("long.pdf", doc.tobytes(), "application/pdf")})
+    assert res.status_code == 413
+    assert "3 pages" in res.json()["detail"]
+    assert client.audits == []
+
+
+def test_debate_loads_the_contract_on_screen_first(client, monkeypatch):
+    """The search index holds one contract; a debate must not search another visitor's upload."""
+    (main.DOCUMENTS_DIR / "mine.pdf").write_bytes(_pdf("My contract"))
+    indexed, queries = [], []
+
+    async def fake_index_while_locked(pdf_path):
+        indexed.append(pdf_path.name)
+
+    class FakeEngine:
+        def __init__(self, max_rounds):
+            pass
+
+        def run(self, query):
+            queries.append((indexed[-1] if indexed else None, query))
+            return {"finding": {}, "verification": {"verdict": "UNSUPPORTED"}, "history": []}
+
+    monkeypatch.setattr(main, "_index_while_locked", fake_index_while_locked)
+    monkeypatch.setattr(main, "DebateEngine", FakeEngine)
+
+    res = client.post("/api/debate", json={"query": "termination?", "document": "mine.pdf"})
+    assert res.status_code == 200
+    assert queries == [("mine.pdf", "termination?")]
+
+
+def test_debate_on_a_contract_no_longer_stored_says_so(client):
+    res = client.post("/api/debate", json={"query": "termination?", "document": "gone.pdf"})
+    assert res.status_code == 404
+    assert "Upload it again" in res.json()["detail"]
+
+
+def test_debate_document_name_cannot_leave_the_documents_folder(client):
+    res = client.post("/api/debate", json={"query": "q", "document": "../../app/main.py"})
+    assert res.status_code == 404

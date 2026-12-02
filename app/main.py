@@ -65,6 +65,9 @@ app.add_middleware(
 class DebateRequest(BaseModel):
     query: str
     max_rounds: Optional[int] = None
+    # The stored file name of the contract being viewed (report "document_name"). Debates
+    # search the retrieval index, which holds one contract at a time, so this says which.
+    document: Optional[str] = None
 
 
 @app.get("/api/health")
@@ -140,6 +143,43 @@ def _text_to_pdf(text: str, pdf_path: Path) -> None:
     writer.close()
 
 
+# Upload limits, enforced by the server (the page's own 50 MB check can be bypassed).
+# A large contract takes minutes and most of a small server's memory to audit.
+MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "50"))
+MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "150"))
+# About 150 pages of contract text, for TXT, MD and DOCX uploads
+MAX_TEXT_CHARS = int(os.getenv("MAX_TEXT_CHARS", "500000"))
+
+
+async def _read_upload(file: UploadFile, max_bytes: int) -> bytes:
+    """Read an upload in pieces and stop as soon as it is over the limit."""
+    chunks, total = [], 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            return b"".join(chunks)
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{Path(file.filename or 'This file').name} is larger than {MAX_UPLOAD_MB:g} MB.",
+            )
+        chunks.append(chunk)
+
+
+def _pdf_page_count(content: bytes) -> int:
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        import fitz
+
+    try:
+        with fitz.open(stream=content, filetype="pdf") as doc:
+            return doc.page_count
+    except Exception:
+        return 0
+
+
 def _pdf_opens(content: bytes) -> bool:
     """False for files that are not readable PDFs."""
     try:
@@ -201,17 +241,23 @@ async def _run_pipeline(
             source_format=source_format,
             tables=tables,
         )
-        indexed_document = pdf_path
+        indexed_document = Path(pdf_path).resolve()
         return result
+
+
+async def _index_while_locked(pdf_path: Path) -> None:
+    """Load a contract into the retrieval index; the caller must hold AUDIT_LOCK."""
+    global indexed_document
+    pdf_path = Path(pdf_path).resolve()
+    if indexed_document != pdf_path:
+        await asyncio.to_thread(AuditPipeline(max_debate_rounds=1).index_document, pdf_path)
+        indexed_document = pdf_path
 
 
 async def _ensure_indexed(pdf_path: Path) -> None:
     """Load a contract into the retrieval index without re-running the audit."""
-    global indexed_document
     async with AUDIT_LOCK:
-        if indexed_document != pdf_path:
-            await asyncio.to_thread(AuditPipeline(max_debate_rounds=1).index_document, pdf_path)
-            indexed_document = pdf_path
+        await _index_while_locked(pdf_path)
 
 
 @app.get("/api/sample/demo")
@@ -251,7 +297,7 @@ async def upload_document(file: UploadFile = File(...)):
     DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 
     stem = Path(original_name).stem
-    content = await file.read()
+    content = await _read_upload(file, int(MAX_UPLOAD_MB * 1024 * 1024))
 
     # Identical uploads share one stored file, so their audit can be reused
     content_id = hashlib.sha256(content).hexdigest()[:12]
@@ -259,6 +305,12 @@ async def upload_document(file: UploadFile = File(...)):
     if ext == ".pdf":
         if not _pdf_opens(content):
             raise HTTPException(status_code=400, detail=f"{original_name} could not be opened as a PDF.")
+        pages = _pdf_page_count(content)
+        if pages > MAX_PDF_PAGES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{original_name} has {pages} pages; this demo audits contracts of up to {MAX_PDF_PAGES} pages.",
+            )
         # With Tesseract installed, scanned PDFs are read with OCR
         if not _pdf_has_text(content) and not ocr_available():
             raise HTTPException(
@@ -283,6 +335,11 @@ async def upload_document(file: UploadFile = File(...)):
 
         if not text_str.strip():
             raise HTTPException(status_code=400, detail=f"{original_name} contains no readable text.")
+        if len(text_str) > MAX_TEXT_CHARS:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{original_name} is too long to audit here (over about {MAX_PDF_PAGES} pages of text).",
+            )
 
         dest_path = _safe_document_path(f"{stem}_{content_id}_converted.pdf")
         if not dest_path.exists():
@@ -338,8 +395,20 @@ async def run_courtroom_debate(req: DebateRequest):
     if not query:
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
 
-    # Debates search the index of the last audited contract, so wait for any running audit
+    document_path = None
+    if req.document:
+        document_path = _safe_document_path(req.document)
+        if not document_path.exists():
+            raise HTTPException(
+                status_code=404,
+                detail="This contract is no longer stored on the server. Upload it again to debate it.",
+            )
+
+    # The index holds one contract at a time, and other visitors may have audited another since
+    # this one, so load the contract being viewed first. Holding the lock keeps it in place.
     async with AUDIT_LOCK:
+        if document_path:
+            await _index_while_locked(document_path)
         max_rounds = req.max_rounds or int(os.getenv("MAX_DEBATE_ROUNDS", "2"))
         engine = DebateEngine(max_rounds=max(1, min(max_rounds, 4)))
         result = await asyncio.to_thread(engine.run, query=query)

@@ -36,7 +36,7 @@ from app.reports.markdown_exporter import MarkdownExporter
 
 # Bump when extraction, chunking or retrieval changes, so audits saved by an older
 # version are run again instead of being served from the cache (see main._saved_report)
-PIPELINE_VERSION = "2.7"
+PIPELINE_VERSION = "2.8"
 
 
 def _pages_label(pages: list[int]) -> str:
