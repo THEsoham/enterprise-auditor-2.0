@@ -30,6 +30,7 @@ from app.ingestion.pdf_loader import ocr_available
 from app.pipeline.audit_pipeline import AuditPipeline, PIPELINE_VERSION
 from app.debate.debate_graph import DebateEngine
 from app.scoring.risk_scorer import RiskScorer
+from app.verification.verifier import LAST_VERIFIER_USED
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DOCUMENTS_DIR = PROJECT_ROOT / "data" / "documents"
@@ -75,12 +76,15 @@ async def health_check():
             "auditor": f"OpenAI {os.getenv('OPENAI_MODEL', 'gpt-4o-mini')}",
             "verifier": (
                 f"Gemini {os.getenv('GEMINI_MODEL', 'gemini-3.8-flash')} "
-                f"(fallbacks: {os.getenv('GEMINI_FALLBACK_MODELS', 'gemini-3.6-flash')}, "
+                f"(fallbacks: {os.getenv('GEMINI_FALLBACK_MODELS', 'gemini-3.6-flash,gemini-3.5-flash-lite')}, "
                 f"then OpenAI {os.getenv('OPENAI_VERIFIER_MODEL', 'gpt-4o')})"
                 if os.getenv("GEMINI_API_KEY") and os.getenv("USE_GEMINI", "true").lower() == "true"
                 else f"OpenAI {os.getenv('OPENAI_VERIFIER_MODEL', 'gpt-4o')}"
             ),
-        }
+        },
+        # What answered last time, which differs from the configuration when the Gemini key fails
+        "last_verifier_used": LAST_VERIFIER_USED.get("model") or None,
+        "last_verifier_was_fallback": LAST_VERIFIER_USED.get("is_fallback", False),
     }
 
 
@@ -306,7 +310,7 @@ async def upload_document(file: UploadFile = File(...)):
     try:
         result = await _run_pipeline(
             dest_path,
-            max_probes=int(os.getenv("UPLOAD_MAX_PROBES", "12")),
+            max_probes=int(os.getenv("UPLOAD_MAX_PROBES", "16")),
             display_name=original_name,
             # Converted files have no real pages or signature images to analyse
             source_format=None if ext == ".pdf" else ext,

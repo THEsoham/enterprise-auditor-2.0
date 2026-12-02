@@ -1,0 +1,28 @@
+[
+  {
+    "pdf": "QA_Test_Contract_Northwind_HarborQuill.pdf",
+    "parser": "current (PyMuPDF + regex)",
+    "seconds": 0.17,
+    "headings_found": "17/17",
+    "headings_missing": [],
+    "extra_headings": [],
+    "clause_numbers_at_line_start": "29/29",
+    "table_rows_intact": "4/4",
+    "header_footer_leaks": 0,
+    "ligature_chars_left": 0,
+    "ligature_words_readable": "6/6"
+  },
+  {
+    "pdf": "QA_Hard_Contract.pdf",
+    "parser": "current (PyMuPDF + regex)",
+    "seconds": 0.16,
+    "headings_found": "17/17",
+    "headings_missing": [],
+    "extra_headings": [],
+    "clause_numbers_at_line_start": "29/29",
+    "table_rows_intact": "4/4",
+    "header_footer_leaks": 0,
+    "ligature_chars_left": 0,
+    "ligature_words_readable": "6/6"
+  }
+]

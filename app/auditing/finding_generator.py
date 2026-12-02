@@ -56,12 +56,29 @@ WHAT TO RETURN (status)
 - "not_found": the evidence does not address the topic at all.
 Being asked about a topic is not evidence that a problem exists. "no_issue" and "not_found"
 are correct, valuable answers.
+Before answering "no_issue", check that the terms bind BOTH parties equally. A duty that binds
+only the Customer (for example, only the Customer must keep information confidential, or only
+the Customer may not hire the other's staff) while the Provider stays free is a RISK, not
+"no_issue".
+When one clause holds several risky terms, put the most harmful one first in the title and
+claim (a unilateral price increase or an unlimited liability matters more than a payment
+deadline), and name the others in the claim too.
 
 finding_type (only for "supported")
 - "protection": the clause, on balance, protects the Customer (the Provider is responsible
   for its subcontractors, confidentiality is mutual, the Customer keeps ownership of its data).
 - "risk": the clause gives the other party a right, or puts a burden on the Customer, that
   can hurt the Customer ("Provider may retain...", "Provider may terminate...").
+A commitment that binds the Provider and gives the Customer something it can enforce is a
+"protection", even if it could be stronger: an uptime level with service credits, a deadline
+to report a security incident, security safeguards the Provider must keep. Judge what the
+clause SAYS, not what it leaves out. Call it a risk only when the text itself limits the
+Customer (credits stated to be the "sole and exclusive remedy", credits capped at a token
+amount, a commitment the Provider can change at will). A missing extra remedy is not a risk.
+Never write that something is the "sole", "only" or "exclusive" remedy, or that a party
+"cannot" do something, unless a quote you give contains those words or their plain meaning.
+When a clause puts duties on the Provider only, it is one-sided in the Customer's favour:
+that is a protection, not an asymmetry against the Customer.
 
 SEVERITY (only for risks; use "low" for protections)
 - critical: could be fatal to the deal. The other party can exit at will on very short notice
@@ -79,6 +96,9 @@ READING THE EVIDENCE
 - clause_balance.is_asymmetric is true only when the two parties get materially different
   rights or obligations under the SAME clause.
 - confidence: how sure you are the finding is correct and fairly stated (0.0 to 1.0).
+- plain_english and why_flagged must say correctly WHICH party gets each right, cap or duty.
+  Re-read them against the quotes before answering: "the Provider's liability is capped while
+  the Customer's is unlimited" must never become "no limit on the Provider's liability".
 
 EVIDENCE AND QUOTES
 1. Do not invent facts. Every claim must be supported by the supplied evidence.
@@ -138,13 +158,13 @@ Answer:
  "confidence": 0.85}
 
 EXAMPLE 3 (balanced terms, nothing to report)
-Question: Are the confidentiality obligations mutual, and how long do they last?
+Question: How must formal notices be given, and when do they take effect?
 Evidence:
-  Chunk ID: chunk-0009 | Page: 5 | Section: 8. CONFIDENTIALITY
-  "Each party shall protect the other party's Confidential Information with at least reasonable
-  care. These obligations survive for three (3) years after termination."
+  Chunk ID: chunk-0015 | Page: 8 | Section: 18. NOTICES
+  "Either party may give notice by courier or email to the address set out above. A notice takes
+  effect on the business day after delivery."
 Answer:
-{"status": "no_issue", "reasoning": "Confidentiality is mutual, uses a reasonable-care standard and lasts three years after termination: market-standard terms that neither harm nor specially protect the Customer."}
+{"status": "no_issue", "reasoning": "Both parties give notice the same way and on the same timing: market-standard terms that neither harm nor specially protect the Customer."}
 
 EXAMPLE 4 (topic absent)
 Question: Are there non-solicitation or non-compete restrictions?

@@ -3,6 +3,8 @@ from pathlib import Path
 import pdfplumber
 from pydantic import BaseModel, Field
 
+from app.ingestion.pdf_loader import normalize_ligatures
+
 
 # Fonts that hold symbols rather than letters
 SYMBOL_FONTS = ("dingbat", "symbol", "rupee", "wingding")
@@ -59,7 +61,7 @@ class TableExtractor:
     def _clean_cell(value) -> str:
         if value is None:
             return ""
-        return str(value).replace("\n", " ").strip()
+        return normalize_ligatures(str(value)).replace("\n", " ").strip()
 
     @staticmethod
     def _restore_rupee_signs(page) -> None:
@@ -152,9 +154,26 @@ class TableExtractor:
     # A table whose last row is this close to the bottom of the page may continue on the next page
     PAGE_BOTTOM_MARGIN = 0.2
 
+    # Words in this bottom share of the page are a footer, not body text
+    FOOTER_ZONE = 0.12
+    # A table ending above this share of the page height is a short table, not a page-filling one
+    MIN_LOWER_HALF = 0.5
+
     @classmethod
     def _reaches_page_bottom(cls, page, found_table) -> bool:
-        return found_table.bbox[3] >= page.height * (1 - cls.PAGE_BOTTOM_MARGIN)
+        """
+        The table may continue on the next page when it ends near the bottom of the page,
+        or when it ends in the lower half and nothing but the footer comes after it
+        (pages with a deep bottom margin). A short table near the top of an otherwise
+        empty page is complete.
+        """
+        bottom = found_table.bbox[3]
+        if bottom >= page.height * (1 - cls.PAGE_BOTTOM_MARGIN):
+            return True
+        if bottom < page.height * cls.MIN_LOWER_HALF:
+            return False
+        footer_top = page.height * (1 - cls.FOOTER_ZONE)
+        return not any(bottom < w["top"] < footer_top for w in page.extract_words())
 
     @staticmethod
     def _continues(previous: TableData, rows: list[list[str]], page, raw_table) -> bool:
@@ -166,6 +185,59 @@ class TableExtractor:
         # It must start near the top of the page, with no text of its own above it
         return bool(found) and found[0].bbox[1] <= page.height * 0.2
 
+    # Where to look for rows carried over from the previous page's table
+    CARRIED_ROWS_ZONE = 0.3
+    # Lines above the carried rows that may be skipped (a running header, a page number)
+    MAX_LEADING_LINES = 3
+
+    @staticmethod
+    def _column_ranges(found_table) -> list[tuple[float, float]]:
+        """x-ranges of the columns, from the widest fully ruled row of a pdfplumber table."""
+        best: list[tuple[float, float]] = []
+        for row in getattr(found_table, "rows", []):
+            cells = [c for c in row.cells if c]
+            if len(cells) == len(row.cells) and len(cells) > len(best):
+                best = [(c[0], c[2]) for c in cells]
+        return sorted(best)
+
+    @classmethod
+    def _carried_rows(cls, page, columns: list[tuple[float, float]], stop_y: float) -> list[list[str]]:
+        """
+        Rows of the previous page's table that ended up at the top of this page without
+        ruling lines of their own (so pdfplumber finds no table). A line counts as a row when
+        every word sits inside one of the table's columns and at least two columns have words;
+        a line filling only one column continues the cell above it (wrapped text).
+        """
+        lines: dict[int, list[dict]] = {}
+        for word in page.extract_words():
+            if word["top"] < stop_y:
+                lines.setdefault(round(word["top"] / 3), []).append(word)
+
+        rows: list[list[str]] = []
+        skipped = 0
+        for key in sorted(lines):
+            cells: dict[int, list[str]] = {}
+            fits = True
+            for word in sorted(lines[key], key=lambda w: w["x0"]):
+                column = next(
+                    (i for i, (x0, x1) in enumerate(columns) if word["x0"] >= x0 - 1 and word["x1"] <= x1 + 1),
+                    None,
+                )
+                if column is None:
+                    fits = False
+                    break
+                cells.setdefault(column, []).append(word["text"])
+            if fits and len(cells) >= 2:
+                rows.append([" ".join(cells.get(i, [])) for i in range(len(columns))])
+            elif fits and len(cells) == 1 and rows:
+                column, parts = next(iter(cells.items()))
+                rows[-1][column] = (rows[-1][column] + " " + " ".join(parts)).strip()
+            elif not rows and skipped < cls.MAX_LEADING_LINES:
+                skipped += 1
+            else:
+                break
+        return [[cls._clean_cell(c) for c in row] for row in rows]
+
     def extract_tables(self, pdf_path: str | Path) -> list[TableData]:
         """Extracts and parses all tables from the PDF document."""
         pdf_path = Path(pdf_path)
@@ -173,14 +245,27 @@ class TableExtractor:
             raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
         extracted_tables: list[TableData] = []
-        # The last table on the previous page, if it ran to the bottom of that page
+        # The last table on the previous page, if it ran to the bottom of that page, and its columns
         open_table: TableData | None = None
+        open_columns: list[tuple[float, float]] = []
 
         with pdfplumber.open(pdf_path) as pdf:
             for page_index, page in enumerate(pdf.pages, start=1):
                 previous_open, open_table = open_table, None
+                previous_columns, open_columns = open_columns, []
                 self._restore_rupee_signs(page)
                 raw_tables = page.extract_tables()
+                found_tables = page.find_tables()
+
+                if previous_open is not None and previous_columns:
+                    # Rows that spilled onto this page above any ruled table (or with none at all)
+                    stop_y = page.height * self.CARRIED_ROWS_ZONE
+                    if found_tables:
+                        stop_y = min(stop_y, found_tables[0].bbox[1])
+                    carried = self._carried_rows(page, previous_columns, stop_y)
+                    if carried:
+                        self._extend(previous_open, carried)
+
                 if not raw_tables:
                     continue
 
@@ -204,14 +289,10 @@ class TableExtractor:
                         previous_open, cleaned_rows, page, raw_tables[0]
                     ):
                         continued = cleaned_rows[1:] if cleaned_rows[0] == previous_open.headers else cleaned_rows
-                        previous_open.rows.extend(continued)
-                        previous_open.markdown = self._to_markdown(previous_open.headers, previous_open.rows)
-                        if previous_open.table_type == "pricing_tiers":
-                            previous_open.risks = self._analyze_pricing_risks(
-                                previous_open.headers, previous_open.rows, previous_open.page_number
-                            )
-                        if self._reaches_page_bottom(page, page.find_tables()[0]):
+                        self._extend(previous_open, continued)
+                        if self._reaches_page_bottom(page, found_tables[0]):
                             open_table = previous_open
+                            open_columns = self._column_ranges(found_tables[0])
                         continue
 
                     headers = cleaned_rows[0]
@@ -235,8 +316,15 @@ class TableExtractor:
                     )
                     extracted_tables.append(table)
 
-                    found = page.find_tables()
-                    if t_idx == len(raw_tables) and found and self._reaches_page_bottom(page, found[-1]):
+                    if t_idx == len(raw_tables) and found_tables and self._reaches_page_bottom(page, found_tables[-1]):
                         open_table = table
+                        open_columns = self._column_ranges(found_tables[-1])
 
         return extracted_tables
+
+    def _extend(self, table: TableData, rows: list[list[str]]) -> None:
+        """Add continuation rows to a table and refresh what is derived from its rows."""
+        table.rows.extend(rows)
+        table.markdown = self._to_markdown(table.headers, table.rows)
+        if table.table_type == "pricing_tiers":
+            table.risks = self._analyze_pricing_risks(table.headers, table.rows, table.page_number)

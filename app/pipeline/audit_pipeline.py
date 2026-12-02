@@ -15,6 +15,7 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
 
 from app.ingestion.pdf_loader import load_pdf_with_notes
 from app.ingestion.table_extractor import TableExtractor
+from app.ingestion.table_text import inject_tables
 from app.ingestion.signature_analyzer import SignatureAnalyzer
 from app.chunking.semantic_chunker import chunk_pages, search_text
 from app.retrieval.contextualizer import add_context
@@ -35,7 +36,7 @@ from app.reports.markdown_exporter import MarkdownExporter
 
 # Bump when extraction, chunking or retrieval changes, so audits saved by an older
 # version are run again instead of being served from the cache (see main._saved_report)
-PIPELINE_VERSION = "2.2"
+PIPELINE_VERSION = "2.7"
 
 
 def _pages_label(pages: list[int]) -> str:
@@ -87,6 +88,17 @@ def coverage_warnings(notes: dict, dropped: list[dict]) -> list[str]:
     return warnings
 
 
+def section_outline(chunks: list[dict]) -> list[dict]:
+    """Each section heading once, in reading order, with the page it starts on."""
+    outline, seen = [], set()
+    for chunk in chunks:
+        title = (chunk.get("section") or "").strip()
+        if title and title not in seen:
+            seen.add(title)
+            outline.append({"title": title, "page": int(chunk.get("page_number") or 1)})
+    return outline
+
+
 class AuditPipeline:
     """
     Enterprise Auditor 2.0 Unified End-to-End Engine.
@@ -112,11 +124,15 @@ class AuditPipeline:
         self.markdown_exporter = MarkdownExporter()
         # What extraction had to handle specially (scans, struck text, comments); set by index_document
         self.extraction_notes: dict = {}
+        # Tables found in the PDF by index_document, reused by audit()
+        self.indexed_tables: list[dict] = []
 
-    def index_document(self, pdf_path: str | Path) -> tuple[list[dict], list[dict]]:
+    def index_document(self, pdf_path: str | Path, scan_tables: bool = True) -> tuple[list[dict], list[dict]]:
         """
         Replace the retrieval indexes with this document's chunks, so audits and
         debates search only this contract. Returns (pages, chunks).
+        With scan_tables, ruled tables are read first and written into the page text as
+        Markdown rows, so the AI sees "| Item | Fee |" instead of one cell per line.
         """
         # 0. Reset indexes to prevent cross-document contamination
         print("[0/9] Clearing previous document indexes...")
@@ -129,6 +145,15 @@ class AuditPipeline:
         # 1. Ingestion
         print("[1/9] Ingesting PDF and mapping pages...")
         pages, self.extraction_notes = load_pdf_with_notes(pdf_path)
+
+        # 2. Tables, read before chunking so their rows reach the chunks intact
+        self.indexed_tables = []
+        if scan_tables:
+            print("[2/9] Running Visual Scanner (tables)...")
+            self.indexed_tables = [t.model_dump() for t in self.table_extractor.extract_tables(pdf_path)]
+            rows = inject_tables(pages, self.indexed_tables)
+            if rows:
+                print(f"  -> {rows} table row(s) written into the text as Markdown rows")
 
         # 3. Chunking & Indexing
         print("[3/9] Creating section-aware semantic chunks...")
@@ -167,7 +192,8 @@ class AuditPipeline:
         print(f"[AUDIT] ENTERPRISE AUDITOR 2.0: AUDITING {document_name}")
         print("=" * 55 + "\n")
 
-        pages, raw_chunks = self.index_document(pdf_path)
+        # A converted DOCX/TXT has no ruled tables to scan (DOCX tables come in via `tables`)
+        pages, raw_chunks = self.index_document(pdf_path, scan_tables=source_format is None and tables is None)
         full_text = "\n".join(p["text"] for p in pages)
 
         # 2. Visual Scanner: Tables & Signatures
@@ -179,9 +205,8 @@ class AuditPipeline:
             print(f"[2/9] Skipping tables & signatures: {source_format} file was converted to text...")
             tables_data = []
         else:
-            print("[2/9] Running Visual Scanner (tables & signature blocks)...")
-            extracted_tables = self.table_extractor.extract_tables(pdf_path)
-            tables_data = [t.model_dump() for t in extracted_tables]
+            # Already read by index_document
+            tables_data = self.indexed_tables
 
         # 4. Document Planning & Baseline Checks
         print("[5/9] Formulating Audit Plan & Party Extraction...")
@@ -230,7 +255,8 @@ class AuditPipeline:
         # Checks that ended without a finding for a reason other than "nothing found"
         dropped: list[dict] = []
         # Areas the Auditor checked and found balanced ("no_issue") or absent ("not_found")
-        checked_areas: list[dict] = []
+        # Topics the contract never mentions are reported as checked and absent
+        checked_areas: list[dict] = [] if custom_queries else list(plan.absent_topics)
 
         from concurrent.futures import ThreadPoolExecutor
 
@@ -355,6 +381,7 @@ class AuditPipeline:
             parties=parties,
             pages=pages,
             sections=plan.detected_sections,
+            section_outline=section_outline(raw_chunks),
             source_format=source_format,
             contract_profile=profile.model_dump(),
             extraction_notes=self.extraction_notes,

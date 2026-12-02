@@ -62,7 +62,22 @@ class RiskScorer:
         "asymmetric",
         "without consent",
         "without approval",
+        "unlimited",
+        "uncapped",
+        "negligence",
+        "no indemnity",
+        "without reciprocal",
+        "not reciprocal",
+        "no reciprocal",
+        "one-sided",
+        "no obligation to return",
+        "permanently delete",
+        "revoke at any time",
     ]
+
+    # In these areas a one-sided clause (only one party gets the right or the limit) on a
+    # high-severity risk is a deal-breaker even without the wording above
+    CORE_CATEGORIES = ("liabil", "indemn", "terminat", "data", "intellectual", "ip_", "ownership")
 
     def classify_bucket(
         self,
@@ -94,6 +109,15 @@ class RiskScorer:
 
         # Asymmetry alone is common; a high-severity finding also needs deal-breaker wording
         if severity == "high" and any(signal in full_text for signal in self.DEAL_BREAKER_SIGNALS):
+            return "deal_breaker"
+
+        balance = finding.get("clause_balance")
+        is_asymmetric = isinstance(balance, dict) and bool(balance.get("is_asymmetric"))
+        if (
+            severity == "high"
+            and is_asymmetric
+            and any(core in category for core in self.CORE_CATEGORIES)
+        ):
             return "deal_breaker"
 
         return "watch_out"

@@ -21,6 +21,8 @@ class TimelineEvent(BaseModel):
     period_label: str
     days: float
     party: str
+    # "duty" (shall / must) or "right" (may): a deadline the party must meet, or an option it can use
+    kind: Literal["duty", "right"] = "duty"
     action: str
     section: str
     page: int
@@ -128,12 +130,30 @@ def classify_party(
     return None
 
 
+def first_party(
+    text: str,
+    provider_roles: list[str] = PROVIDER_ROLES,
+    customer_roles: list[str] = CUSTOMER_ROLES,
+) -> Optional[str]:
+    """The side named first in the text: in a whole sentence, the first party is usually the actor."""
+    lowered = text.lower()
+    positions = []
+    for party, roles in (("Provider", provider_roles), ("Customer", customer_roles)):
+        for role in roles:
+            match = re.search(rf"\b{re.escape(role)}\b", lowered)
+            if match:
+                positions.append((match.start(), party))
+    return min(positions)[1] if positions else None
+
+
 def find_durations(sentence: str) -> list[tuple[str, float]]:
     """All time periods in a sentence as (label, days)."""
     found = []
     for match in DURATION_NUMERIC.finditer(sentence):
         number = float(match.group(1))
-        found.append((match.start(), match.group(0).strip("() "), number, match.group(2)))
+        # Rebuild the label: "forty-eight (48) hours" matches as "(48) hours"
+        label = f"{match.group(1)} {match.group(2).lower()}"
+        found.append((match.start(), label, number, match.group(2)))
     for match in DURATION_WORDS.finditer(sentence):
         number = float(NUMBER_WORDS[match.group(1).lower()])
         found.append((match.start(), match.group(0), number, match.group(2)))
@@ -222,7 +242,15 @@ class ObligationExtractor:
                 party = (
                     classify_party(leading.group(1), provider_roles, customer_roles) if leading else None
                 ) or classify_party(subject, provider_roles, customer_roles)
-                timeline_party = party or classify_party(sentence, provider_roles, customer_roles)
+                # A long subject ("Provider's total aggregate liability arising out of ...") can put
+                # the party more than 80 characters before the verb
+                if not party:
+                    party = first_party(sentence[: modal.start()], provider_roles, customer_roles)
+                # "All invoices are payable within 15 days": the paying side is the Customer
+                if not party and re.search(r"\b(?:is|are) payable\b", sentence, re.IGNORECASE):
+                    party = "Customer"
+                timeline_party = party or first_party(sentence, provider_roles, customer_roles)
+                kind = "right" if modal.group(1).lower() == "may" else "duty"
 
                 durations = find_durations(sentence)
                 duty_text = self._trim(sentence)
@@ -249,6 +277,7 @@ class ObligationExtractor:
                         period_label=label,
                         days=days,
                         party=timeline_party or "General",
+                        kind=kind,
                         action=duty_text,
                         section=section,
                         page=sentence_page,

@@ -1,0 +1,49 @@
+rapidocr_api using backend: rapidocr
+
+=== Document parser messages ===
+Using RapidOCR for OCR processing.
+
+=== Document parser messages ===
+Using RapidOCR for OCR processing.
+[
+  {
+    "pdf": "QA_Test_Contract_Northwind_HarborQuill.pdf",
+    "parser": "pymupdf4llm",
+    "seconds": 20.5,
+    "headings_found": "17/17",
+    "headings_missing": [],
+    "extra_headings": [
+      "MASTER SUBSCRIPTION SERVICES AGREEMENT"
+    ],
+    "clause_numbers_at_line_start": "29/29",
+    "table_rows_intact": "4/4",
+    "header_footer_leaks": 0,
+    "ligature_chars_left": 0,
+    "ligature_words_readable": "6/6"
+  },
+  {
+    "pdf": "QA_Test_Contract_Northwind_HarborQuill.pdf",
+    "parser": "run_docling",
+    "error": "ImportError('DLL load failed while importing _cyutility: An Application Control policy has blocked this file.')"
+  },
+  {
+    "pdf": "QA_Hard_Contract.pdf",
+    "parser": "pymupdf4llm",
+    "seconds": 0.74,
+    "headings_found": "17/17",
+    "headings_missing": [],
+    "extra_headings": [
+      "MASTER SUBSCRIPTION SERVICES AGREEMENT"
+    ],
+    "clause_numbers_at_line_start": "29/29",
+    "table_rows_intact": "3/4",
+    "header_footer_leaks": 8,
+    "ligature_chars_left": 0,
+    "ligature_words_readable": "6/6"
+  },
+  {
+    "pdf": "QA_Hard_Contract.pdf",
+    "parser": "run_docling",
+    "error": "ImportError('DLL load failed while importing dtypes: An Application Control policy has blocked this file.')"
+  }
+]

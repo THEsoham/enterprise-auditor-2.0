@@ -16,6 +16,10 @@ load_dotenv()
 
 VALID_VERDICTS = {"ACCEPTED", "CORRECTED", "REJECTED", "UNSUPPORTED", "AMBIGUOUS"}
 
+# The verifier that actually answered most recently ("gemini:..." or "openai:..."), so the
+# health check can report a Gemini key that is configured but failing
+LAST_VERIFIER_USED: dict = {"model": "", "is_fallback": False}
+
 
 def parse_json_object(content: str | None) -> dict | None:
     """Parse a JSON object from an LLM reply, tolerating markdown fences and preamble."""
@@ -56,7 +60,7 @@ class GeminiVerifier:
 
     def __init__(self, model: str | None = None):
         primary = model or os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-        fallbacks = os.getenv("GEMINI_FALLBACK_MODELS", "gemini-3.6-flash").split(",")
+        fallbacks = os.getenv("GEMINI_FALLBACK_MODELS", "gemini-3.6-flash,gemini-3.5-flash-lite").split(",")
         self.models = list(dict.fromkeys(
             m.strip() for m in [primary, *fallbacks] if m.strip()
         ))
@@ -125,9 +129,18 @@ RULES:
 7. Check whether the chunk ID is correct.
 8. Check whether the severity is proportionate to the text.
 9. Identify contradictions or unsupported claims.
-10. Do not perform a new independent audit.
-11. Do not provide legal advice.
-12. Return ONLY valid JSON.
+10. Check that plain_english and why_flagged name the right party for each
+    right, cap or duty. If they reverse who benefits (e.g. say the Provider's
+    liability is unlimited when the text caps it), the verdict is CORRECTED.
+11. Check every limit the claim says the contract sets ("sole remedy", "only",
+    "exclusive", "no other", "cannot", "at any time"). The limiting word must be
+    in the quoted text itself. A contract that gives service credits and says
+    nothing more has NOT made them the sole remedy. If the claim adds a limit
+    the text does not state, the verdict is CORRECTED: say which words are
+    missing, and whether the clause is then a protection for the Customer.
+12. Do not perform a new independent audit.
+13. Do not provide legal advice.
+14. Return ONLY valid JSON.
 
 Possible verdicts:
 
@@ -158,6 +171,8 @@ Return exactly this structure:
         content, used_model = self._gemini_verify(prompt)
         if content is None:
             content, used_model = self._openai_verify(prompt)
+        if content is not None:
+            LAST_VERIFIER_USED.update(model=used_model, is_fallback=used_model.startswith("openai:"))
 
         result = parse_json_object(content)
         if result is None:

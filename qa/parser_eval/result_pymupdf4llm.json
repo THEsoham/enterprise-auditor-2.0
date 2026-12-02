@@ -1,0 +1,46 @@
+=== Document parser messages ===
+Warning: RapidOCR is missing. Install for much improved OCR results.
+=== Document parser messages ===
+Warning: RapidOCR is missing. Install for much improved OCR results.
+[
+  {
+    "pdf": "QA_Test_Contract_Northwind_HarborQuill.pdf",
+    "parser": "pymupdf4llm",
+    "seconds": 6.66,
+    "headings_found": "17/17",
+    "headings_missing": [],
+    "extra_headings": [
+      "MASTER SUBSCRIPTION SERVICES AGREEMENT"
+    ],
+    "clause_numbers_at_line_start": "29/29",
+    "table_rows_intact": "4/4",
+    "header_footer_leaks": 0,
+    "ligature_chars_left": 0,
+    "ligature_words_readable": "6/6"
+  },
+  {
+    "pdf": "QA_Test_Contract_Northwind_HarborQuill.pdf",
+    "parser": "run_docling",
+    "error": "ModuleNotFoundError(\"No module named 'docling'\")"
+  },
+  {
+    "pdf": "QA_Hard_Contract.pdf",
+    "parser": "pymupdf4llm",
+    "seconds": 0.93,
+    "headings_found": "17/17",
+    "headings_missing": [],
+    "extra_headings": [
+      "MASTER SUBSCRIPTION SERVICES AGREEMENT"
+    ],
+    "clause_numbers_at_line_start": "29/29",
+    "table_rows_intact": "3/4",
+    "header_footer_leaks": 8,
+    "ligature_chars_left": 0,
+    "ligature_words_readable": "6/6"
+  },
+  {
+    "pdf": "QA_Hard_Contract.pdf",
+    "parser": "run_docling",
+    "error": "ModuleNotFoundError(\"No module named 'docling'\")"
+  }
+]

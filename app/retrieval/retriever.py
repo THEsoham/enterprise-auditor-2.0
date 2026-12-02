@@ -27,7 +27,9 @@ QUERY_SYNONYMS = {
 
 # How much extra context a search may add on top of its best matches
 MAX_NEIGHBOURS = 2
-MAX_CROSS_REFERENCES = 3
+MAX_CROSS_REFERENCES = 4
+# How many steps of "A refers to B, B refers to C" to follow
+MAX_REFERENCE_HOPS = 2
 MAX_DEFINITIONS = 2
 
 # Candidates collected by hybrid search before the reranker picks the best
@@ -130,6 +132,48 @@ def referenced_keys(text: str) -> list[tuple[str, str]]:
     return keys
 
 
+# Where a numbered sub-clause starts in the text: a line beginning "4.3 Provider shall ..."
+CLAUSE_START = re.compile(r"(?:^|\n)[ \t]*(\d{1,2}(?:\.\d{1,2}){1,3})\.?[ \t]+(?=[A-Z(\"\u201c])")
+# "Section 4.3", "Clause 16.2(b)", "paragraph 4.3", "sub-clause 7.1", "§ 5.2"
+WORDED_CLAUSE_REFERENCE = re.compile(
+    r"(?:\b(?i:sections?|clauses?|articles?|paragraphs?|paras?\.?|sub-?clauses?|sub-?sections?)|§)"
+    r"\s*(\d{1,2}(?:\.\d{1,2}){1,3})"
+)
+# A bare "4.3" ("as set out in 4.3 above", "Sections 4.3 and 16.2"). Not a decimal inside a
+# figure: no digit, currency sign or point before it, and no "%" or further digits after it.
+BARE_CLAUSE_REFERENCE = re.compile(r"(?<![\w.,$\u20ac\u00a3\u20b9/-])(\d{1,2}(?:\.\d{1,2}){1,3})(?![\d%]|\.\d)")
+
+
+def find_clause_starts(text: str) -> list[str]:
+    """Numbers of the sub-clauses that start in this text ("4.3"), in order."""
+    return [m.group(1) for m in CLAUSE_START.finditer(text or "")]
+
+
+def referenced_clauses(text: str, known: set[str] | dict) -> list[str]:
+    """
+    Sub-clause numbers the text refers to, in order. A bare number counts only when a
+    clause with exactly that number exists (known), so "1.5 times" or "2.0" are ignored,
+    and a clause's own label at the start of a line is not a reference.
+    """
+    text = text or ""
+    found = []
+    for match in WORDED_CLAUSE_REFERENCE.finditer(text):
+        found.append((match.start(1), match.group(1)))
+    worded = {pos for pos, _ in found}
+    for match in BARE_CLAUSE_REFERENCE.finditer(text):
+        if match.start(1) in worded or match.group(1) not in known:
+            continue
+        line_start = text.rfind("\n", 0, match.start(1)) + 1
+        if not text[line_start:match.start(1)].strip():
+            continue  # "4.3 Provider shall ..." labels the clause; it does not refer to it
+        found.append((match.start(1), match.group(1)))
+    numbers = []
+    for _, number in sorted(found):
+        if number not in numbers:
+            numbers.append(number)
+    return numbers
+
+
 def expand_query(query: str) -> str:
     """Append contract vocabulary for any everyday phrases in the question."""
     lowered = query.lower()
@@ -154,6 +198,8 @@ class Retriever:
         self.ordered_chunks: list[dict] = []
         # Defined term -> chunk ID of its definition
         self.definitions: dict[str, str] = {}
+        # Sub-clause number ("4.3") -> chunk ID where that clause starts
+        self.clause_chunks: dict[str, str] = {}
         self.reranker = Reranker()
 
     def index_chunks(self, chunks: list[dict]) -> None:
@@ -175,6 +221,10 @@ class Retriever:
             key=lambda c: c["chunk_id"],
         )
         self.definitions = find_definitions(self.ordered_chunks)
+        self.clause_chunks = {}
+        for chunk in self.ordered_chunks:
+            for number in find_clause_starts(chunk["text"]):
+                self.clause_chunks.setdefault(number, chunk["chunk_id"])
 
     def _ensure_loaded(self) -> None:
         """Load the indexed document from Chroma when this retriever has not seen it yet."""
@@ -246,18 +296,48 @@ class Retriever:
             key = section_key(chunk["metadata"].get("section", ""))
             if key:
                 first_chunk_of.setdefault(key, chunk)
+        chunk_by_id = {c["chunk_id"]: c for c in self.ordered_chunks}
 
-        references = 0
-        # The continuation of a section is often where its exceptions are ("except under Clause 4")
-        for result in results + list(extras):
+        def reference_targets(result: dict) -> list[tuple[dict, str]]:
+            """(chunk, label) for each clause or section the result's text refers to."""
+            text = result.get("text", "")
+            targets = []
+            # Exact sub-clauses first: "Clause 4.3" goes to the chunk where 4.3 starts,
+            # which in a long, split section 4 is not necessarily its first piece
+            exact_sections = set()
+            for number in referenced_clauses(text, self.clause_chunks):
+                chunk = chunk_by_id.get(self.clause_chunks.get(number, ""))
+                if chunk:
+                    targets.append((chunk, f"Clause {number}"))
+                    exact_sections.add(("num", number.split(".")[0]))
+            # Whole sections and schedules: "Clause 4", "Schedule B", or a sub-clause
+            # whose start could not be found in the text
             own = section_key((result.get("metadata") or {}).get("section", ""))
-            for key in referenced_keys(result.get("text", "")):
+            for key in referenced_keys(text):
                 chunk = first_chunk_of.get(key)
-                if references >= MAX_CROSS_REFERENCES or key == own or not chunk:
-                    continue
-                if chunk["chunk_id"] not in included:
-                    add(chunk, f"referred to by {result['chunk_id']}")
+                if chunk and key != own and key not in exact_sections:
+                    label = f"Schedule {key[1]}" if key[0] == "annex" else f"Section {key[1]}"
+                    targets.append((chunk, label))
+            return targets
+
+        # The continuation of a section is often where its exceptions are ("except under Clause 4"),
+        # and a referenced clause can itself refer on ("subject to 4.3" -> 4.3 "save as in 16.2")
+        references = 0
+        frontier = results + list(extras)
+        for _ in range(MAX_REFERENCE_HOPS):
+            added_now = []
+            for result in frontier:
+                for chunk, label in reference_targets(result):
+                    if references >= MAX_CROSS_REFERENCES:
+                        break
+                    if chunk["chunk_id"] in included:
+                        continue
+                    add(chunk, f"{label}, referred to by {result['chunk_id']}")
+                    added_now.append(extras[-1])
                     references += 1
+            frontier = added_now
+            if not frontier:
+                break
 
         # Defined terms the matches use ("Confidential Information", "Fees") and where they are defined
         definitions = 0

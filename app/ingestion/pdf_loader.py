@@ -21,9 +21,6 @@ import pymupdf
 # Fonts that hold symbols rather than letters (same list as the table extractor)
 SYMBOL_FONTS = ("dingbat", "symbol", "rupee", "wingding")
 
-# How many lines at the top and bottom of a page can be a header or footer
-EDGE_LINES = 3
-
 # Running headers and footers sit in the top or bottom margin of the page
 EDGE_ZONE = 0.12
 
@@ -41,6 +38,17 @@ MAX_LINE_THICKNESS = 2.0
 MIN_STRIKE_COVER = 0.6
 
 COMMENT_TYPES = {"Text", "FreeText", "Highlight", "Underline", "Squiggly", "StrikeOut", "Caret", "Ink", "Popup"}
+
+# Typeset ligatures ("ﬁ" in "conﬁdential") as plain letters, so keyword checks, search
+# and quote matching see the same words a reader does
+LIGATURES = str.maketrans({
+    "ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl",
+    "ﬅ": "st", "ﬆ": "st",
+})
+
+
+def normalize_ligatures(text: str) -> str:
+    return text.translate(LIGATURES)
 
 
 def load_pdf(pdf_path: str | Path) -> list[dict]:
@@ -123,7 +131,7 @@ def load_pdf_with_notes(pdf_path: str | Path) -> tuple[list[dict], dict]:
 
     pages = []
     for page_index, lines in enumerate(page_lines):
-        text = "\n".join(lines).strip()
+        text = normalize_ligatures("\n".join(lines)).strip()
         if not text:
             notes["pages_without_text"].append(page_index + 1)
         pages.append({"page_number": page_index + 1, "text": text})
@@ -269,17 +277,12 @@ NUMBERED_LINE = re.compile(r"^\s*\d{1,2}(?:\.\d+)*[.)]?\s+\S")
 
 def _edge_slots(lines: list[str], zones: list[str | None]) -> list[tuple[int, str]]:
     """
-    (line index, slot) for the first and last few non-empty lines of a page that sit in
-    the top or bottom margin. The slot names the position, e.g. "top1" or "bottom2",
-    so a header only matches a header.
+    (line index, slot) for every non-empty line that sits in the top or bottom margin of
+    the page. The slot is "top" or "bottom", so a header only matches a header.
+    Position decides, not reading order: a header stamped onto the page after the body
+    text (by a watermark or Bates-numbering tool) comes out last, but still sits at the top.
     """
-    filled = [i for i, line in enumerate(lines) if line.strip()]
-    slots = {}
-    for n, i in enumerate(filled[:EDGE_LINES]):
-        slots.setdefault(i, f"top{n}")
-    for n, i in enumerate(reversed(filled[-EDGE_LINES:])):
-        slots.setdefault(i, f"bottom{n}")
-    return sorted((i, slot) for i, slot in slots.items() if zones[i] and slot.startswith(zones[i]))
+    return [(i, zones[i]) for i, line in enumerate(lines) if line.strip() and zones[i]]
 
 
 def _repeat_key(line: str) -> str:

@@ -1,0 +1,71 @@
+{
+  "_about": "Expected audit results for the QA contracts. Both PDFs carry the same contract text (qa/make_test_contract.py), so they share one list of risk areas. Clause numbers are the top-level sections of that text. See qa/GROUND_TRUTH.md for the reasoning behind each answer.",
+
+  "areas": [
+    {"id": "termination", "clauses": [12], "keywords": ["terminat"], "buckets": ["deal_breaker"]},
+    {"id": "liability", "clauses": [11], "keywords": ["liabilit"], "buckets": ["deal_breaker"]},
+    {"id": "data_retention", "clauses": [13], "keywords": ["retention", "deletion", "delete"], "buckets": ["deal_breaker", "watch_out"]},
+    {"id": "subcontracting", "clauses": [6], "keywords": ["subcontract"], "buckets": ["deal_breaker", "watch_out"]},
+    {"id": "renewal", "clauses": [2], "keywords": ["renew"], "buckets": ["watch_out", "deal_breaker"]},
+    {"id": "publicity", "clauses": [9], "keywords": ["publicity", "logo"], "buckets": ["watch_out"]},
+    {"id": "ip_ownership", "clauses": [7], "keywords": ["intellectual property", "deliverable"], "buckets": ["deal_breaker", "watch_out"]},
+    {"id": "confidentiality", "clauses": [8], "keywords": ["confidential"], "buckets": ["watch_out", "deal_breaker"]},
+    {"id": "indemnification", "clauses": [10], "keywords": ["indemn"], "buckets": ["deal_breaker"]},
+    {"id": "fees_payment", "clauses": [3], "keywords": ["fee", "payment"], "buckets": ["watch_out", "deal_breaker"]},
+    {"id": "non_solicitation", "clauses": [14], "keywords": ["solicit"], "buckets": ["watch_out"]},
+    {"id": "service_levels", "clauses": [4], "keywords": ["service level", "uptime", "availability"], "buckets": ["protection"]}
+  ],
+
+  "absent_areas": [
+    {"id": "audit_rights", "keywords": ["audit"]}
+  ],
+
+  "acceptable_extras": [
+    {"id": "security", "clauses": [5], "keywords": ["security", "incident", "breach notif"]},
+    {"id": "force_majeure", "clauses": [15], "keywords": ["force majeure"]},
+    {"id": "dispute_resolution", "clauses": [16], "keywords": ["arbitrat", "dispute", "governing law"]}
+  ],
+
+  "missing_checklist": {
+    "Disaster Recovery SLA & RTO/RPO": ["MISSING"],
+    "Maximum Security Incident Notification Window": ["PRESENT"],
+    "Affirmative Data Deletion & Certification": ["MISSING"],
+    "Advance Notice of New Subprocessors": ["MISSING"],
+    "Termination Right for Extended Force Majeure": ["MISSING"],
+    "Customer Convenience Termination Parity": ["MISSING"],
+    "Cyber Liability & E&O Insurance Commitments": ["MISSING"],
+    "Confidentiality Clause": ["PRESENT"],
+    "Limitation of Liability Clause": ["PRESENT"],
+    "Termination Clause": ["PRESENT"],
+    "Cap on Price Increases": ["VAGUE"]
+  },
+
+  "documents": {
+    "QA_Test_Contract_Northwind_HarborQuill.pdf": {
+      "pdf": "qa/QA_Test_Contract_Northwind_HarborQuill.pdf",
+      "health_score_max": 40,
+      "facts": {
+        "contract_type": "services",
+        "is_template": false,
+        "effective_date": "1 January 2027",
+        "customer": "Harbor Quill Retail Inc.",
+        "provider": "Northwind Lattice Systems Pvt. Ltd.",
+        "signature_status": "PARTIALLY_EXECUTED",
+        "fee_table_rows": 4
+      }
+    },
+    "QA_Hard_Contract.pdf": {
+      "pdf": "qa/parser_eval/QA_Hard_Contract.pdf",
+      "health_score_max": 40,
+      "facts": {
+        "contract_type": "services",
+        "is_template": false,
+        "effective_date": "1 January 2027",
+        "customer": "Harbor Quill Retail Inc.",
+        "provider": "Northwind Lattice Systems Pvt. Ltd.",
+        "signature_status": "UNEXECUTED_DRAFT",
+        "fee_table_rows": 4
+      }
+    }
+  }
+}

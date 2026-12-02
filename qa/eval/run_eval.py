@@ -1,0 +1,310 @@
+"""
+Scores audits of the QA contracts against qa/eval/ground_truth.json.
+
+    # Score the audits already saved in data/reports (free, no API calls)
+    .venv/Scripts/python.exe qa/eval/run_eval.py
+
+    # Run fresh audits first (uses the OpenAI and Gemini keys in .env), 3 times each
+    .venv/Scripts/python.exe qa/eval/run_eval.py --run --repeat 3 --label baseline
+
+    # Score one report file
+    .venv/Scripts/python.exe qa/eval/run_eval.py --report path/to/X_audit.json
+
+Each finding is matched to a risk area by the clause number of its evidence ("12. TERMINATION"
+-> clause 12), or by keywords in its title and category when the evidence has no number.
+
+Metrics:
+  recall          expected areas that got a finding
+  precision       findings that belong to an expected area or an acceptable extra
+  bucket accuracy found areas whose bucket (deal-breaker / watch-out / protection) is allowed
+  absent areas    areas with no clause, which must be reported "not found" and get no finding
+  checklist       missing-protection checks with the expected status
+  facts           parties, date, contract type, signatures, fee table rows
+  grounded        evidence quotes that matched the contract text
+Results are saved to qa/eval/results/<label>.json; --compare <label> prints the change.
+"""
+import argparse
+import json
+import re
+import statistics
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE / "results"
+RUNS = HERE / "runs"
+sys.path.insert(0, str(ROOT))
+
+SECTION_NUMBER = re.compile(r"^\s*(?:clause|section)?\s*(\d{1,3})\b", re.I)
+
+
+def load_truth() -> dict:
+    return json.loads((HERE / "ground_truth.json").read_text(encoding="utf-8"))
+
+
+# ---------- matching ----------
+
+def _clauses(finding: dict) -> list[int]:
+    """Top-level clause numbers the finding's evidence comes from, in order."""
+    numbers = []
+    for item in finding.get("evidence") or []:
+        match = SECTION_NUMBER.match(str(item.get("section") or ""))
+        if match and int(match.group(1)) not in numbers:
+            numbers.append(int(match.group(1)))
+    return numbers
+
+
+def _text(finding: dict) -> str:
+    return f"{finding.get('title', '')} {finding.get('category', '')}".lower()
+
+
+def match_area(finding: dict, groups: list[dict]) -> dict | None:
+    """The area this finding is mainly about: its first evidence clause, else keywords."""
+    clauses = _clauses(finding)
+    for number in clauses[:1]:
+        for group in groups:
+            if number in group.get("clauses", []):
+                return group
+    text = _text(finding)
+    for group in groups:
+        # A keyword must start a word: "fee" matches "fees" but not "coffee"
+        if any(re.search(rf"\b{re.escape(k)}", text) for k in group.get("keywords", [])):
+            return group
+    return None
+
+
+# ---------- scoring ----------
+
+def unwrap(report: dict) -> dict:
+    """AuditPipeline.audit() returns {"report": {...}, ...}; saved files hold the report itself."""
+    inner = report.get("report")
+    return inner if isinstance(inner, dict) and "summary" in inner else report
+
+
+def score_report(report: dict, truth: dict, doc: dict) -> dict:
+    report = unwrap(report)
+    findings = report.get("findings") or []
+    areas, extras, absent = truth["areas"], truth["acceptable_extras"], truth["absent_areas"]
+
+    by_area: dict[str, list[dict]] = {a["id"]: [] for a in areas}
+    extra_hits, false_positives = [], []
+    for f in findings:
+        group = match_area(f, areas + extras + absent)
+        if group and group["id"] in by_area:
+            by_area[group["id"]].append(f)
+        elif group and group in extras:
+            extra_hits.append({"area": group["id"], "title": f.get("title")})
+        else:
+            false_positives.append({"title": f.get("title"), "bucket": f.get("bucket"),
+                                    "matched": group["id"] if group else None})
+
+    area_rows = []
+    for a in areas:
+        hits = by_area[a["id"]]
+        buckets = [h.get("bucket") for h in hits]
+        area_rows.append({
+            "area": a["id"],
+            "found": bool(hits),
+            "buckets": buckets,
+            "expected": a["buckets"],
+            "bucket_ok": bool(hits) and buckets[0] in a["buckets"],
+            "duplicates": max(0, len(hits) - 1),
+        })
+
+    checked = {str(c.get("target_area", "")).lower(): c.get("outcome") for c in report.get("checked_areas") or []}
+    absent_rows = []
+    for a in absent:
+        reported = any(any(k in area for k in a["keywords"]) and outcome == "not_found"
+                       for area, outcome in checked.items())
+        flagged = [fp["title"] for fp in false_positives if fp["matched"] == a["id"]]
+        absent_rows.append({"area": a["id"], "reported_not_found": reported, "wrongly_flagged": flagged,
+                            "ok": reported and not flagged})
+
+    statuses = {m.get("title"): m.get("status") for m in report.get("missing_clauses") or []}
+    checklist = [{"check": name, "expected": ok, "got": statuses.get(name), "ok": statuses.get(name) in ok}
+                 for name, ok in truth["missing_checklist"].items()]
+
+    profile, parties = report.get("contract_profile") or {}, report.get("parties") or {}
+    expected_facts = doc["facts"]
+    got_facts = {
+        "contract_type": profile.get("contract_type"),
+        "is_template": profile.get("is_template"),
+        "effective_date": profile.get("effective_date"),
+        "customer": parties.get("customer"),
+        "provider": parties.get("provider"),
+        "signature_status": (report.get("signature_status") or {}).get("overall_status"),
+        "fee_table_rows": max((len(t.get("rows") or []) for t in report.get("tables") or []), default=0),
+    }
+    facts = [{"fact": k, "expected": v, "got": got_facts.get(k), "ok": got_facts.get(k) == v}
+             for k, v in expected_facts.items()]
+
+    quotes = [e for f in findings for e in f.get("evidence") or []]
+    found = sum(r["found"] for r in area_rows)
+    relevant = len(findings) - len(false_positives)
+    summary = report.get("summary") or {}
+    health = summary.get("health_score")
+
+    metrics = {
+        "recall": found / len(areas),
+        "precision": relevant / len(findings) if findings else 0.0,
+        "bucket_accuracy": sum(r["bucket_ok"] for r in area_rows) / found if found else 0.0,
+        "absent_ok": sum(r["ok"] for r in absent_rows) / len(absent_rows) if absent_rows else 1.0,
+        "checklist_accuracy": sum(c["ok"] for c in checklist) / len(checklist),
+        "facts_accuracy": sum(f["ok"] for f in facts) / len(facts),
+        "grounded_rate": sum(bool(q.get("grounded")) for q in quotes) / len(quotes) if quotes else 0.0,
+        "health_score": health,
+        "health_ok": health is not None and health <= doc["health_score_max"],
+        "protections": summary.get("protections_count", 0),
+        "dropped_findings": len(report.get("dropped_findings") or []),
+    }
+    return {
+        "document": report.get("document_name"),
+        "pipeline_version": report.get("pipeline_version"),
+        "metrics": metrics,
+        "areas": area_rows,
+        "absent": absent_rows,
+        "extras": extra_hits,
+        "false_positives": false_positives,
+        "checklist": checklist,
+        "facts": facts,
+    }
+
+
+# ---------- running audits ----------
+
+def run_audit(pdf: Path) -> dict:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+    import os
+    from app.pipeline.audit_pipeline import AuditPipeline
+
+    pipeline = AuditPipeline(max_debate_rounds=int(os.getenv("MAX_DEBATE_ROUNDS", "2")))
+    return pipeline.audit(pdf_path=pdf, max_probes=int(os.getenv("UPLOAD_MAX_PROBES", "16")))
+
+
+# ---------- output ----------
+
+METRIC_ORDER = ["recall", "precision", "bucket_accuracy", "absent_ok", "checklist_accuracy",
+                "facts_accuracy", "grounded_rate", "health_score", "protections", "dropped_findings"]
+
+
+def _fmt(name: str, value) -> str:
+    if value is None:
+        return "-"
+    if name in ("health_score", "protections", "dropped_findings"):
+        return f"{value:.1f}" if isinstance(value, float) else str(value)
+    return f"{value * 100:.0f}%"
+
+
+def print_result(result: dict) -> None:
+    m = result["metrics"]
+    print(f"\n=== {result['document']}  (pipeline {result['pipeline_version']}) ===")
+    print("  " + "  ".join(f"{k}={_fmt(k, m[k])}" for k in METRIC_ORDER))
+    for r in result["areas"]:
+        if not r["found"]:
+            print(f"  MISSED     {r['area']}")
+        elif not r["bucket_ok"]:
+            print(f"  BUCKET     {r['area']}: got {r['buckets'][0]}, expected {' / '.join(r['expected'])}")
+        if r["duplicates"]:
+            print(f"  DUPLICATE  {r['area']}: {r['duplicates'] + 1} findings")
+    for a in result["absent"]:
+        if not a["ok"]:
+            print(f"  ABSENT     {a['area']}: reported not found={a['reported_not_found']}, flagged={a['wrongly_flagged']}")
+    for fp in result["false_positives"]:
+        print(f"  EXTRA      {fp['title']} ({fp['bucket']})")
+    for c in result["checklist"]:
+        if not c["ok"]:
+            print(f"  CHECKLIST  {c['check']}: got {c['got']}, expected {' / '.join(c['expected'])}")
+    for f in result["facts"]:
+        if not f["ok"]:
+            print(f"  FACT       {f['fact']}: got {f['got']!r}, expected {f['expected']!r}")
+
+
+def average(results: list[dict]) -> dict:
+    """Mean of each metric over all scored audits (booleans count as 0/1)."""
+    out = {}
+    for k in METRIC_ORDER + ["health_ok"]:
+        values = [float(r["metrics"][k]) for r in results if r["metrics"].get(k) is not None]
+        out[k] = statistics.mean(values) if values else None
+    return out
+
+
+def print_average(avg: dict, compare: dict | None = None) -> None:
+    print("\n=== Average over all audits ===")
+    for k in METRIC_ORDER:
+        line = f"  {k:<20}{_fmt(k, avg[k]):>8}"
+        if compare and compare.get(k) is not None and avg[k] is not None:
+            delta = avg[k] - compare[k]
+            if k in ("health_score", "protections", "dropped_findings"):
+                line += f"   ({delta:+.1f})"
+            else:
+                line += f"   ({delta * 100:+.0f} pts)"
+        print(line)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--run", action="store_true", help="run fresh audits instead of reading data/reports")
+    parser.add_argument("--repeat", type=int, default=1, help="audits per PDF with --run (LLM answers vary)")
+    parser.add_argument("--report", action="append", help="score this saved report JSON (repeatable)")
+    parser.add_argument("--only", help="only documents whose name contains this text")
+    parser.add_argument("--label", help="save results as qa/eval/results/<label>.json")
+    parser.add_argument("--compare", help="compare with a saved label")
+    args = parser.parse_args()
+
+    truth = load_truth()
+    docs = {name: d for name, d in truth["documents"].items() if not args.only or args.only.lower() in name.lower()}
+    reports: list[tuple[str, dict]] = []
+
+    if args.report:
+        for path in args.report:
+            report = unwrap(json.loads(Path(path).read_text(encoding="utf-8")))
+            reports.append((report.get("document_name") or Path(path).name, report))
+    elif args.run:
+        RUNS.mkdir(exist_ok=True)
+        for name, doc in docs.items():
+            for i in range(args.repeat):
+                start = time.perf_counter()
+                report = run_audit(ROOT / doc["pdf"])
+                print(f"[eval] {name} run {i + 1}/{args.repeat}: {time.perf_counter() - start:.0f} s")
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                (RUNS / f"{Path(name).stem}_{stamp}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+                reports.append((name, report))
+    else:
+        for name in docs:
+            path = ROOT / "data" / "reports" / f"{Path(name).stem}_audit.json"
+            if path.exists():
+                reports.append((name, json.loads(path.read_text(encoding="utf-8"))))
+            else:
+                print(f"[eval] no saved report for {name}; use --run")
+
+    results = []
+    for name, report in reports:
+        doc = truth["documents"].get(name)
+        if not doc:
+            print(f"[eval] {name} is not in ground_truth.json; skipped")
+            continue
+        result = score_report(report, truth, doc)
+        print_result(result)
+        results.append(result)
+    if not results:
+        return 1
+
+    avg = average(results)
+    previous = None
+    if args.compare:
+        previous = json.loads((RESULTS / f"{args.compare}.json").read_text(encoding="utf-8"))["average"]
+    print_average(avg, previous)
+
+    if args.label:
+        RESULTS.mkdir(exist_ok=True)
+        out = RESULTS / f"{args.label}.json"
+        out.write_text(json.dumps({"average": avg, "results": results}, indent=2), encoding="utf-8")
+        print(f"\nSaved {out.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

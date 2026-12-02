@@ -23,6 +23,8 @@ class ContractProfile(BaseModel):
     is_template: bool = False
     blank_fields: int = 0
     blank_examples: list[str] = Field(default_factory=list)
+    # The date the contract says it takes effect, as written ("1 January 2027"); empty if none
+    effective_date: str = ""
 
 
 TYPE_LABELS = {
@@ -111,6 +113,25 @@ def _blank_examples(text: str, blanks: list[re.Match], limit: int = 6) -> list[s
     return found[:limit]
 
 
+_MONTHS = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+_DATE = (
+    r"(\d{1,2}(?:st|nd|rd|th)?(?:\s+day\s+of)?\s+" + _MONTHS + r",?\s+\d{4}"
+    r"|" + _MONTHS + r"\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}"
+    r"|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})"
+)
+# "entered into as of 1 January 2027", "dated March 3, 2026", "Effective Date: 01/02/2026"
+EFFECTIVE_DATE = re.compile(
+    r"(?:\bas\s+of|\bdated|\beffective\s+(?:date\s*[:\-]?|as\s+of|on|from)|\bmade\s+(?:on|this))\s*(?:the\s+)?" + _DATE,
+    re.IGNORECASE,
+)
+
+
+def find_effective_date(full_text: str) -> str:
+    """The first effective / signing date stated in the opening of the contract, as written."""
+    match = EFFECTIVE_DATE.search(re.sub(r"\s+", " ", full_text or "")[:4000])
+    return match.group(1).strip() if match else ""
+
+
 def profile_contract(full_text: str) -> ContractProfile:
     text = re.sub(r"\s+", " ", full_text or "").lower()
 
@@ -146,4 +167,5 @@ def profile_contract(full_text: str) -> ContractProfile:
         is_template=blanks >= TEMPLATE_MIN_BLANKS,
         blank_fields=blanks,
         blank_examples=_blank_examples(full_text or "", term_blanks) if blanks >= TEMPLATE_MIN_BLANKS else [],
+        effective_date=find_effective_date(full_text),
     )

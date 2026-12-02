@@ -45,6 +45,9 @@ class AuditPlan(BaseModel):
     parties: dict[str, str] = Field(default_factory=dict)
     detected_sections: list[str] = Field(default_factory=list)
     probes: list[AuditProbe] = Field(default_factory=list)
+    # Topics checked by keyword and not mentioned anywhere in the contract: no AI call is needed
+    # to report them as absent ({"target_area": ..., "outcome": "not_found", "reasoning": ...})
+    absent_topics: list[dict] = Field(default_factory=list)
 
 
 class AuditPlanner:
@@ -255,6 +258,24 @@ class AuditPlanner:
             "expected_type": "watch_out",
         },
         {
+            "probe_id": "probe-service-levels",
+            "category": "service_levels",
+            "target_area": "Service Levels & Credits",
+            "keywords": ["service level*", "uptime", "availability", "service credit*", "sla", "response time*"],
+            "query_template": (
+                "What service levels does the Provider commit to (availability, response or resolution times), "
+                "and what does the Customer get if they are missed: service credits, other remedies, or a right "
+                "to terminate? Does the contract itself say that credits are the Customer's sole or "
+                "exclusive remedy, or cap them?"
+            ),
+            "search_queries": [
+                "services available percent of the time each month",
+                "service credit if availability falls below",
+            ],
+            "priority": "high",
+            "expected_type": "protection",
+        },
+        {
             "probe_id": "probe-publicity",
             "category": "publicity",
             "target_area": "Publicity & Brand Rights",
@@ -292,8 +313,9 @@ class AuditPlanner:
             "target_area": "Confidentiality Obligations",
             "keywords": ["confidential*", "non-disclosure", "trade secret*", "proprietary"],
             "query_template": (
-                "Are the confidentiality obligations mutual? What standard of care applies, what is excluded, "
-                "and how long do the obligations last?"
+                "Who must keep information confidential: does the duty bind both parties equally, or only the "
+                "Customer while the Provider may use or disclose the Customer's information? What standard of care "
+                "applies, what is excluded, and how long do the obligations last?"
             ),
             "search_queries": [
                 "each party shall protect the other party's confidential information",
@@ -522,6 +544,7 @@ class AuditPlanner:
 
         combined_text = " ".join(c.get("text", "") for c in chunks)
         probes = []
+        absent_topics: list[dict] = []
 
         for template in templates:
             sections = sections_for.get(template["probe_id"], [])
@@ -529,6 +552,12 @@ class AuditPlanner:
             if not sections:
                 pattern = keyword_pattern(template["keywords"])
                 if not pattern or not pattern.search(combined_text):
+                    # Absence is itself a result: an audit right that is not there is a gap
+                    absent_topics.append({
+                        "target_area": template["target_area"],
+                        "outcome": "not_found",
+                        "reasoning": "No clause on this topic was found anywhere in the contract.",
+                    })
                     continue
             probes.append(AuditProbe(
                 probe_id=template["probe_id"],
@@ -542,7 +571,8 @@ class AuditPlanner:
             ))
 
         # Fallback safeguard: if no probes matched, include core generic probes so any document is audited
-        if not probes and contract_type != "not_a_contract":
+        fallback_used = not probes and contract_type != "not_a_contract"
+        if fallback_used:
             for template in templates[:5]:
                 probes.append(AuditProbe(
                     probe_id=template["probe_id"],
@@ -564,5 +594,7 @@ class AuditPlanner:
             parties=parties,
             detected_sections=detected_sections,
             probes=probes,
+            # The fallback above audits some topics anyway, so they are not absent
+            absent_topics=[] if fallback_used else absent_topics,
         )
 

@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=2.2">
+  <link rel="stylesheet" href="style.css?v=2.3">
 </head>
 
 <body>
@@ -143,8 +143,8 @@
             <div class="stage-step-num">03</div>
             <h4 class="stage-step-title">Deterministic Safety Scoring</h4>
             <p class="stage-step-desc">
-              A 100-point institutional baseline with strict deduction taxonomy: Deal-Breakers (−15pts), Watch-Outs
-              (−5pts), and Missing Institutional Baselines (−4pts).
+              A 100-point baseline with fixed deductions: Deal-Breakers (−8 pts each), Watch-Outs (−3 pts each)
+              and missing protections (−1 to −5 pts by importance, at most −20), plus up to +15 for protections.
             </p>
             <div class="stage-tech-tag">Fortune 500 Baseline Calibration</div>
           </div>
@@ -209,8 +209,8 @@
             </div>
             <h3 class="card-title">Deterministic Safety Scoring</h3>
             <p class="card-desc">
-              A 100-point institutional baseline with strict deduction taxonomy: Deal-Breakers (−15pts), Watch-Outs
-              (−5pts), and Missing Institutional Baselines (−4pts).
+              A 100-point baseline with fixed deductions: Deal-Breakers (−8 pts each), Watch-Outs (−3 pts each)
+              and missing protections (−1 to −5 pts by importance, at most −20), plus up to +15 for protections.
             </p>
             <div class="card-hover-detail">
               <span>Standard: Calibrated to Fortune 500 procurement baselines</span>
@@ -248,9 +248,9 @@
               coordinates in the source PDF.</div>
           </div>
           <div class="trust-item">
-            <div class="trust-title">Private & Air-Gapped Ready</div>
-            <div class="trust-desc">Architecture designed for isolated VPC deployment. No customer documents are
-              retained or used to train third-party models.</div>
+            <div class="trust-title">Your Data, Your Server</div>
+            <div class="trust-desc">Uploaded contracts and reports are stored on the server that runs this app.
+              Contract text is sent to the OpenAI and Google Gemini APIs for analysis, under their API data terms.</div>
           </div>
           <div class="trust-item">
             <div class="trust-title">Dual-Agent Consensus</div>
@@ -417,7 +417,7 @@
 
             <!-- Card 1: Contract Safety Score -->
             <div class="overview-kpi-card hover-lift-card" id="card-safety-score"
-              title="Implementation: 100 pt baseline. Deductions: Deal-Breakers −15pts each, Watch-Outs −5pts each, Missing Clauses −4pts each.">
+              title="100-point baseline. Deductions: Deal-Breakers −8 pts each, Watch-Outs −3 pts each, missing protections −1 to −5 pts each (at most −20). Protections add +2.5 pts each (at most +15).">
               <div class="card-header-row">
                 <div class="card-title-group">
                   <span>Contract Safety Score</span>
@@ -458,7 +458,7 @@
 
               <div class="findings-overview-list">
                 <div class="findings-tier-row"
-                  title="High exposure provisions (−15 pts each): Unlimited liability, unilateral termination">
+                  title="High exposure provisions (−8 pts each): Unlimited liability, unilateral termination">
                   <span class="tier-count-circle tier-circle-red" id="tier-count-dealbreakers">0</span>
                   <div class="tier-text-group">
                     <span class="tier-label">Deal-Breakers</span>
@@ -467,7 +467,7 @@
                 </div>
 
                 <div class="findings-tier-row"
-                  title="Unbalanced terms (−5 pts each): Hidden auto-renewals, short cure periods">
+                  title="Unbalanced terms (−3 pts each): Hidden auto-renewals, short cure periods">
                   <span class="tier-count-circle tier-circle-amber" id="tier-count-watchout">0</span>
                   <div class="tier-text-group">
                     <span class="tier-label">Watch Out</span>
@@ -485,7 +485,7 @@
                 </div>
 
                 <div class="findings-tier-row"
-                  title="Omitted institutional clauses (−4 pts each): Mutual NDA, data return guarantee">
+                  title="Omitted protections (−1 to −5 pts each by importance): Mutual NDA, data return guarantee">
                   <span class="tier-count-circle tier-circle-slate" id="tier-count-missing">0</span>
                   <div class="tier-text-group">
                     <span class="tier-label">Missing Protections</span>
@@ -866,7 +866,7 @@
                 <div class="model-pair-pill">
                   <span class="model-badge-openai">OpenAI GPT-4o-mini</span>
                   <span class="model-badge-vs">vs</span>
-                  <span class="model-badge-gemini">Gemini Flash</span>
+                  <span class="model-badge-gemini" id="verifier-model-badge">Skeptic Verifier</span>
                 </div>
               </div>
 
@@ -1520,7 +1520,7 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- App Controller Script -->
-  <script src="app.js?v=2.4"></script>
+  <script src="app.js?v=2.5"></script>
 </body>
 
 </html>

@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Literal, Optional
 import pymupdf
 from pydantic import BaseModel, Field
+from app.ingestion.pdf_loader import normalize_ligatures
 
 
 ExecutionState = Literal["FULLY_EXECUTED", "PARTIALLY_EXECUTED", "UNEXECUTED_DRAFT", "NOT_ASSESSED"]
@@ -11,7 +12,9 @@ ExecutionState = Literal["FULLY_EXECUTED", "PARTIALLY_EXECUTED", "UNEXECUTED_DRA
 # or "SIGNED BY ACME LTD". The lead-in words can be in any case; the name must start with a capital.
 BLOCK_HEADING = re.compile(
     r"^(?i:(?:(?:signed|executed)\s+)?(?:for|on behalf of)\s+(?:and on behalf of\s+)?|(?:signed|executed)\s+by\s+)"
-    r"([A-Z][A-Za-z0-9\s,\.\-&]{2,60}?):?$"
+    r"([A-Z][A-Za-z0-9\s,\.\-&]{2,60}?)"
+    # An optional role after the name: (Provider), ("Customer"), (the "Buyer")
+    r"(?:\s*\(\s*(?:the\s+)?[\"“”']?([A-Za-z][A-Za-z ]{1,30}?)[\"“”']?\s*\))?\s*:?$"
 )
 SIGNATURE_LINE = re.compile(r"^Signature\s*:\s*(.*)$", re.IGNORECASE)
 
@@ -139,16 +142,16 @@ class SignatureAnalyzer:
     def _read_blocks(self, page, parties: dict[str, str]) -> list[PartySignatureStatus]:
         lines = self._text_lines(page)
         headings = [
-            (rect, match.group(1).strip(" ,"))
+            (rect, match.group(1).strip(" ,"), match.group(2) or "")
             for rect, text in lines
             for match in [BLOCK_HEADING.match(text)]
             if match
         ]
 
         results = []
-        for index, (rect, name) in enumerate(headings):
+        for index, (rect, name, role_hint) in enumerate(headings):
             area = self._block_area(page, rect, [h[0] for h in headings], lines)
-            role = self._role_for(name, index, parties)
+            role = self._role_for(f"{name} {role_hint}".strip(), index, parties)
             block_lines = [text for line_rect, text in lines if self._inside(line_rect, area)]
             signed = self._has_ink(page, area) or self._has_typed_signature(block_lines)
 
@@ -168,7 +171,7 @@ class SignatureAnalyzer:
         lines = []
         for block in page.get_text("dict").get("blocks", []):
             for line in block.get("lines", []):
-                text = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
+                text = normalize_ligatures("".join(span.get("text", "") for span in line.get("spans", []))).strip()
                 if text:
                     lines.append((pymupdf.Rect(line["bbox"]), text))
         return lines
@@ -240,7 +243,9 @@ class SignatureAnalyzer:
         for key, role in (("customer", "Customer"), ("provider", "Provider")):
             party_name = str(parties.get(key) or "").lower()
             first_word = party_name.split()[0] if party_name else ""
-            if role.lower() in lowered or (first_word and first_word in lowered):
+            # The contract's own word for the side ("Buyer", "Seller") also identifies it
+            role_word = str(parties.get(f"{key}_role") or role).lower()
+            if role.lower() in lowered or role_word in lowered or (first_word and first_word in lowered):
                 return role
         if index == 0:
             return "Customer"

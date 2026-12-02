@@ -30,6 +30,7 @@ class ReportBuilder:
         parties: Optional[dict] = None,
         pages: Optional[list[dict]] = None,
         sections: Optional[list[str]] = None,
+        section_outline: Optional[list[dict]] = None,
         display_name: Optional[str] = None,
         source_format: Optional[str] = None,
         contract_profile: Optional[dict] = None,
@@ -120,6 +121,8 @@ class ReportBuilder:
             "contract_profile": contract_profile or {},
             "num_pages": len(pages) if pages else 0,
             "num_sections": len(sections) if sections else 0,
+            # Section headings with their start page, for the document reader's outline
+            "sections": section_outline or [],
             # Scanned pages, struck-through text, form values and comments found while reading the PDF
             "extraction_notes": extraction_notes or {},
             # Checks whose finding was removed (rejected, unverifiable evidence, or an error)

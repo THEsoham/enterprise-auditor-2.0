@@ -20,11 +20,11 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: GEMINI_FALLBACK_MODELS
-        value: gemini-3.6-flash
+        value: gemini-3.6-flash,gemini-3.5-flash-lite
       - key: OPENAI_VERIFIER_MODEL
         value: gpt-4o
       - key: UPLOAD_MAX_PROBES
-        value: "12"
+        value: "16"
       - key: USE_GEMINI
         value: "true"
       - key: CHROMA_PERSIST_DIRECTORY

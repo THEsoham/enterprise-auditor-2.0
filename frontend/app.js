@@ -478,6 +478,7 @@ document.addEventListener("DOMContentLoaded", () => {
     auditData = data;
 
     try { renderBanner(data); } catch (e) { console.warn("renderBanner warning:", e); }
+    try { updateVerifierBadge((data.findings || []).map((f) => f.verifier_model).find(Boolean)); } catch (e) { console.warn("updateVerifierBadge warning:", e); }
     try { renderOverviewKPIs(data); } catch (e) { console.warn("renderOverviewKPIs warning:", e); }
     try { renderTopFindingsTable(data); } catch (e) { console.warn("renderTopFindingsTable warning:", e); }
     try { renderOverviewKeyDates(data); } catch (e) { console.warn("renderOverviewKeyDates warning:", e); }
@@ -528,6 +529,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const bannerFormat = document.getElementById("banner-format");
     if (bannerFormat && data.contract_profile?.contract_type_label) {
       bannerFormat.textContent = data.contract_profile.contract_type_label + (data.contract_profile.is_template ? " (unfilled template)" : "");
+    }
+
+    if (bannerDate) {
+      // The date the contract says it takes effect; older reports do not have it
+      bannerDate.textContent = data.contract_profile?.effective_date || "Date not stated";
     }
 
     if (bannerPages) {
@@ -923,7 +929,25 @@ document.addEventListener("DOMContentLoaded", () => {
     totalDocPages = Math.max(pages.length, data?.num_pages || 1);
 
     contractSectionsList.innerHTML = "";
-    if (pages.length > 0) {
+    const outline = Array.isArray(data?.sections) ? data.sections : [];
+    if (outline.length > 0) {
+      // Section headings with the page each starts on
+      outline.forEach((sec) => {
+        const pageNum = sec.page || 1;
+        const title = String(sec.title || "Section");
+        const btn = document.createElement("button");
+        btn.className = `outline-item-btn ${pageNum === currentDocPage ? "active" : ""}`;
+        btn.innerHTML = `
+          <span>${escapeHtml(title.length > 40 ? title.slice(0, 38) + "..." : title)}</span>
+          <span style="font-family:var(--font-mono); font-size:11px; color:var(--text-dim);">${pagesAreReal() ? "p." : "part"} ${pageNum}</span>
+        `;
+        btn.addEventListener("click", () => {
+          currentDocPage = pageNum;
+          renderContractPage(currentDocPage);
+        });
+        contractSectionsList.appendChild(btn);
+      });
+    } else if (pages.length > 0) {
       pages.forEach((p, i) => {
         const pageNum = p.page_number || (i + 1);
         const lines = (p.text || "").split("\n").map(l => l.trim()).filter(l => l.length > 3);
@@ -1041,7 +1065,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // 8. Missing Protections Screen (Gap Analysis Subview)
   function renderMissingProtections(missing) {
     const missingCountTab = document.getElementById("missing-count-tab");
-    if (missingCountTab) missingCountTab.textContent = (missing || []).length;
+    // Present clauses are listed too, but only missing or weak ones count as gaps
+    if (missingCountTab) {
+      missingCountTab.textContent = (missing || []).filter((m) => String(m.status || "").toUpperCase() !== "PRESENT").length;
+    }
 
     if (!missingClausesTbody || !missing) return;
     missingClausesTbody.innerHTML = "";
@@ -1206,6 +1233,12 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // "gemini:gemini-3.6-flash" -> "Gemini gemini-3.6-flash"
+  // Show the verifier that actually answered, not the one configured: a failing Gemini key falls back to OpenAI
+  function updateVerifierBadge(model) {
+    const badge = document.getElementById("verifier-model-badge");
+    if (badge && model && model !== "none" && model !== "grounding-check") badge.textContent = describeVerifier(model);
+  }
+
   function describeVerifier(model) {
     if (!model || model === "none") return "Skeptic Verifier";
     if (model === "grounding-check") return "Automatic quote check";
@@ -1387,7 +1420,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
               <span class="verdict-stamp-badge ${style.cls}">${escapeHtml(style.label)}</span>
               <span style="font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); font-weight: 600;">
-                Skeptic confidence ${confidence}% • ${history.length} round${history.length === 1 ? "" : "s"} • ${escapeHtml(describeVerifier(result.verifier_model))}
+                Skeptic confidence ${confidence}% • ${history.length} round${history.length === 1 ? "" : "s"} • ${escapeHtml(describeVerifier(result.verifier_model))}${(updateVerifierBadge(result.verifier_model), "")}
               </span>
             </div>
             ${hasFinding ? `
@@ -1510,8 +1543,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const readerDeadlinesCount = document.getElementById("reader-deadlines-count");
     const rawItems = obligations?.timeline_items || obligations?.timeline || [];
     const items = rawItems.map((it) => ({
-      party: it.party === "Either Party" || it.party === "Mutual" ? "Customer" : it.party,
+      party: it.party === "Either Party" ? "Mutual" : it.party,
       originalParty: it.party,
+      kind: it.kind === "right" ? "right" : "duty",
       timeframe_label: it.timeframe_label || it.period_label || "Milestone",
       duty: it.duty || it.action || "Contract obligation",
       page: it.page || 1,
@@ -1527,7 +1561,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const filtered = items.filter((item) => {
       if (activeTimelineParty === "all") return true;
-      return item.party === activeTimelineParty;
+      // Terms that bind both sides appear under either party's filter
+      return item.party === activeTimelineParty || item.party === "Mutual";
     });
 
     if (filtered.length === 0) {
@@ -1540,8 +1575,11 @@ document.addEventListener("DOMContentLoaded", () => {
       node.className = "timeline-node";
 
       const isCustomer = item.party === "Customer";
-      const partyClass = isCustomer ? "party-customer" : "party-provider";
-      const tagText = `${roleLabel(isCustomer ? "Customer" : "Provider")} Duty`;
+      const isProvider = item.party === "Provider";
+      const partyClass = isCustomer ? "party-customer" : isProvider ? "party-provider" : "party-mutual";
+      const who = isCustomer || isProvider ? roleLabel(item.party) : item.party === "Mutual" ? "Both Parties" : "Contract";
+      // "may" gives an option (a right); "shall" / "must" set a deadline to meet (a duty)
+      const tagText = `${who} ${item.kind === "right" ? "Right" : "Duty"}`;
 
       node.innerHTML = `
         <div class="timeline-dot"></div>

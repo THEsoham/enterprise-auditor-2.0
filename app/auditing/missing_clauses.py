@@ -26,6 +26,9 @@ class MissingClauseDetector:
     Every PRESENT / VAGUE result quotes the sentence it was based on.
     """
 
+    # A yearly price-increase cap above this many percent is reported as VAGUE (weak)
+    MAX_REASONABLE_INCREASE_PERCENT = 10.0
+
     BASELINE_CHECKS = [
         {
             "id": "disaster-recovery-sla",
@@ -458,6 +461,11 @@ class MissingClauseDetector:
         charges_fees = any(
             re.search(fee_pattern, s, re.IGNORECASE) and re.search(money_pattern, s, re.IGNORECASE)
             for s in sentences
+        ) or any(
+            # "Customer shall pay the fees set out in Schedule A": amounts often sit in a fee table,
+            # whose cells ("8,000", "Monthly") are not sentences with a currency sign
+            re.search(r"\b(?:pay|payable|invoice[sd]?)\b.{0,60}\bfees?\b|\bfees?\b.{0,60}\b(?:payable|invoiced)\b", s, re.IGNORECASE)
+            for s in sentences
         )
         if not charges_fees:
             return None
@@ -474,6 +482,12 @@ class MissingClauseDetector:
             None,
         )
         if cap:
+            # A cap tied to an index (CPI) or a small percentage protects the customer;
+            # "up to 25% a year" is a limit in name only
+            percents = [float(p) for p in re.findall(r"(\d+(?:\.\d+)?)\s*(?:%|percent)", cap, re.IGNORECASE)]
+            index_linked = re.search(r"\bcpi\b|consumer price index", cap, re.IGNORECASE)
+            if not index_linked and percents and max(percents) > self.MAX_REASONABLE_INCREASE_PERCENT:
+                return "VAGUE", self._quote(cap)
             return "PRESENT", self._quote(cap)
         return "MISSING", "The contract charges fees but nothing limits how much they can rise."
 
