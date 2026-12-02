@@ -45,6 +45,41 @@ def parse_json_object(content: str | None) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+# "Please retry in 20h27m59.9s" in the message, or RetryInfo "retryDelay": "73679s"
+_RETRY_DELAY = re.compile(r"retryDelay'?\"?:\s*'?\"?(\d+(?:\.\d+)?)s")
+_RETRY_IN = re.compile(r"retry in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:(\d+(?:\.\d+)?)s)?", re.I)
+
+
+def gemini_error_kind(error: Exception) -> tuple[str, float | None]:
+    """
+    Sort a Gemini error into what to do next:
+      ("per_minute", seconds) - rate limit; wait a moment and try the same model again
+      ("daily", seconds)      - daily quota used up; skip the model until it resets
+      ("other", None)         - outage, overload, bad response; skip it for a short while
+    seconds is Gemini's own suggested wait, when it gives one.
+    """
+    text = str(error)
+    if getattr(error, "code", None) != 429 and "RESOURCE_EXHAUSTED" not in text:
+        return "other", None
+
+    delay = None
+    match = _RETRY_DELAY.search(text)
+    if match:
+        delay = float(match.group(1))
+    else:
+        match = _RETRY_IN.search(text)
+        if match and any(match.groups()):
+            h, m, sec = (float(g) if g else 0.0 for g in match.groups())
+            delay = h * 3600 + m * 60 + sec
+
+    if "PerDay" in text or "per day" in text.lower():
+        return "daily", delay
+    if "PerMinute" in text or "per minute" in text.lower() or (delay is not None and delay <= 120):
+        return "per_minute", delay
+    # A 429 that names no window: treat it as a short rate limit
+    return "per_minute", delay
+
+
 class GeminiVerifier:
     """
     Independent Skeptic. Tries the configured Gemini models in order, then
@@ -55,6 +90,12 @@ class GeminiVerifier:
     # A model that fails is skipped for this long, so one outage does not
     # slow down every remaining probe, but Gemini is retried later.
     COOLDOWN_SECONDS = 120
+    # On a per-minute rate limit, wait and try the same model again this many times
+    RATE_LIMIT_RETRIES = 2
+    # Longest single wait before a retry; a longer suggested wait skips to the next model
+    MAX_RATE_LIMIT_WAIT = 20.0
+    # A model whose daily quota is used up is skipped until it resets, at most this long
+    MAX_DAILY_COOLDOWN = 6 * 3600
     _cooldown_until: dict[str, float] = {}
     _cooldown_lock = threading.Lock()
 
@@ -213,6 +254,15 @@ Return exactly this structure:
                 if self._cooldown_until.get(model, 0.0) > time.time():
                     continue
 
+            text = self._call_with_retry(model, prompt)
+            if text:
+                return text, f"gemini:{model}"
+
+        return None, ""
+
+    def _call_with_retry(self, model: str, prompt: str) -> str | None:
+        """One model: retry after a per-minute rate limit, then cool it down if it still fails."""
+        for attempt in range(self.RATE_LIMIT_RETRIES + 1):
             try:
                 resp = self.client.models.generate_content(
                     model=model,
@@ -222,14 +272,27 @@ Return exactly this structure:
                         response_mime_type="application/json",
                     ),
                 )
-                if resp.text:
-                    return resp.text, f"gemini:{model}"
+                return resp.text or None
             except Exception as e:
-                with self._cooldown_lock:
-                    self._cooldown_until[model] = time.time() + self.COOLDOWN_SECONDS
-                print(f"[!] Gemini model {model} unavailable ({str(e)[:120]}). Trying next verifier.")
+                kind, delay = gemini_error_kind(e)
+                wait = delay if delay is not None else 5.0 * (attempt + 1)
+                if kind == "per_minute" and attempt < self.RATE_LIMIT_RETRIES and wait <= self.MAX_RATE_LIMIT_WAIT:
+                    print(f"[!] Gemini model {model} rate-limited; retrying in {wait:.0f} s.")
+                    time.sleep(wait + 0.5)
+                    continue
 
-        return None, ""
+                if kind == "daily":
+                    cooldown = min(delay or self.MAX_DAILY_COOLDOWN, self.MAX_DAILY_COOLDOWN)
+                elif kind == "per_minute":
+                    cooldown = min(max(wait, 10.0), self.COOLDOWN_SECONDS)
+                else:
+                    cooldown = self.COOLDOWN_SECONDS
+                with self._cooldown_lock:
+                    self._cooldown_until[model] = time.time() + cooldown
+                print(f"[!] Gemini model {model} unavailable ({kind}: {str(e)[:120]}). "
+                      f"Skipping it for {cooldown:.0f} s; trying next verifier.")
+                return None
+        return None
 
     def _openai_verify(self, prompt: str) -> tuple[str | None, str]:
         try:
