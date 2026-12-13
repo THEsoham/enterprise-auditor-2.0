@@ -492,6 +492,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try { renderPipelineStats(data); } catch (e) { console.warn("renderPipelineStats warning:", e); }
     try { renderExecutiveReport(data); } catch (e) { console.warn("renderExecutiveReport warning:", e); }
     try { renderNotContractState(data); } catch (e) { console.warn("renderNotContractState warning:", e); }
+    try { renderKeyFacts(data); } catch (e) { console.warn("renderKeyFacts warning:", e); }
 
     // Update nav counter badges
     try {
@@ -508,7 +509,52 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function isNotContract(data) {
-    return data?.contract_profile?.is_contract === false || data?.health?.rating === "Not a Contract";
+    return data?.contract_profile?.contract_type === "not_a_contract" || data?.health?.rating === "Not a Contract";
+  }
+
+  const JOB_TYPES = new Set(["job_offer", "job_description"]);
+  function isJobDocument(data) {
+    return JOB_TYPES.has(data?.contract_profile?.contract_type);
+  }
+
+  // Offer letters and job descriptions: pay, role, dates and eligibility, each backed by a quote
+  function renderKeyFacts(data) {
+    const card = document.getElementById("key-facts-card");
+    const grid = document.getElementById("key-facts-grid");
+    if (!card || !grid) return;
+    const facts = (data.key_facts || []).filter((f) => f.value && f.value !== "Not stated");
+    card.hidden = !facts.length;
+    grid.innerHTML = "";
+    if (!facts.length) return;
+
+    const notStated = (data.key_facts || []).filter((f) => !f.value || f.value === "Not stated").map((f) => f.label);
+    const subtitle = document.getElementById("key-facts-subtitle");
+    if (subtitle) {
+      subtitle.textContent = "Read from the document; every fact is quoted word for word. Select one to see the quote."
+        + (notStated.length ? ` Not stated: ${notStated.join(", ")}.` : "");
+    }
+
+    facts.forEach((fact) => {
+      const item = document.createElement("div");
+      item.className = "key-fact";
+      const term = document.createElement("dt");
+      term.textContent = fact.label;
+      const value = document.createElement("dd");
+      if (fact.quote) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = fact.value;
+        const quote = document.createElement("blockquote");
+        quote.className = "key-fact-quote";
+        quote.textContent = `“${fact.quote}”` + (fact.page && pagesAreReal() ? ` (page ${fact.page})` : "");
+        details.append(summary, quote);
+        value.appendChild(details);
+      } else {
+        value.textContent = fact.value;
+      }
+      item.append(term, value);
+      grid.appendChild(item);
+    });
   }
 
   // A job ad or notice gets a plain explanation, not an empty audit with contract-only labels
@@ -516,8 +562,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const notContract = isNotContract(data);
     const notice = document.getElementById("not-contract-notice");
     if (notice) notice.hidden = !notContract;
+    // A job description or notice is never signed, so its signature status means nothing
+    const unsigned = notContract || data?.contract_profile?.contract_type === "job_description";
     const sigBadge = document.getElementById("card-sig-status-badge");
-    if (sigBadge) sigBadge.style.display = notContract ? "none" : "flex";
+    if (sigBadge) sigBadge.style.display = unsigned ? "none" : "flex";
+    const scoreTitle = document.getElementById("kpi-score-title");
+    if (scoreTitle) {
+      scoreTitle.textContent = data?.contract_profile?.contract_type === "job_offer" ? "Offer Safety Score" : "Contract Safety Score";
+    }
     if (notContract && bannerPartiesSubtitle) {
       bannerPartiesSubtitle.textContent = "No contracting parties found";
     }
@@ -617,7 +669,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Unfilled templates and documents that are not contracts get their own warning
     const warnings = health.warnings || [];
-    if (health.rating === "Not a Contract") {
+    if (health.rating === "Job Description") {
+      scoreColor = "#64748B";
+      const flags = db + wo;
+      assessHtml = `<strong>Job description, not scored.</strong> It binds no one, so there is no safety score. `
+        + (flags ? `${flags} ${flags === 1 ? "point needs" : "points need"} checking before you apply or accept.` : "See the key facts above.");
+    } else if (health.rating === "Not a Contract") {
       scoreColor = "#64748B";
       assessHtml = `<strong>Not a contract.</strong> ${escapeHtml(warnings[0] || "This document was not scored.")}`;
     } else if (health.rating === "Incomplete Draft") {

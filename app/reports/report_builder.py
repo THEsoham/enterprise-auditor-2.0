@@ -34,6 +34,7 @@ class ReportBuilder:
         display_name: Optional[str] = None,
         source_format: Optional[str] = None,
         contract_profile: Optional[dict] = None,
+        key_facts: Optional[list[dict]] = None,
         extraction_notes: Optional[dict] = None,
         dropped_findings: Optional[list[dict]] = None,
         checked_areas: Optional[list[dict]] = None,
@@ -119,6 +120,8 @@ class ReportBuilder:
             "page_numbers_reliable": not source_format,
             # Contract type, unfilled-template and not-a-contract checks (contract_profile.py)
             "contract_profile": contract_profile or {},
+            # Offer letters and job descriptions: pay, role, dates and eligibility, each with its quote
+            "key_facts": key_facts or [],
             "num_pages": len(pages) if pages else 0,
             "num_sections": len(sections) if sections else 0,
             # Section headings with their start page, for the document reader's outline

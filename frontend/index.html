@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=2.6">
+  <link rel="stylesheet" href="style.css?v=2.7">
 </head>
 
 <body>
@@ -417,12 +417,21 @@
             <div class="not-contract-notice-body">
               <h2 class="not-contract-notice-title">This doesn't look like a contract</h2>
               <p class="not-contract-notice-text" id="not-contract-notice-text">
-                The checks here are for agreements between parties: termination, liability, indemnities, renewals.
-                This document has no contracting parties or binding terms, so there was nothing to audit.
+                This tool reads contracts, offer letters, appointment letters and job descriptions.
+                This document is none of these, so there was nothing to audit.
               </p>
             </div>
-            <button type="button" class="btn-dark btn-sm" id="btn-not-contract-upload">Upload a contract</button>
+            <button type="button" class="btn-dark btn-sm" id="btn-not-contract-upload">Upload another document</button>
           </div>
+
+          <!-- Offer letters and job descriptions: the facts a student needs first -->
+          <section class="key-facts-card" id="key-facts-card" aria-labelledby="key-facts-title" hidden>
+            <div class="key-facts-header">
+              <h2 class="key-facts-title" id="key-facts-title">Key Facts</h2>
+              <p class="key-facts-subtitle" id="key-facts-subtitle">Read from the document. Every fact is quoted word for word; select one to see the quote.</p>
+            </div>
+            <dl class="key-facts-grid" id="key-facts-grid"></dl>
+          </section>
 
           <!-- 4-Column Metric Cards Grid -->
           <div class="metric-cards-grid-4">
@@ -432,7 +441,7 @@
               title="100-point baseline. Deductions: Deal-Breakers −8 pts each, Watch-Outs −3 pts each, missing protections −1 to −5 pts each (at most −20). Protections add +2.5 pts each (at most +15).">
               <div class="card-header-row">
                 <div class="card-title-group">
-                  <span>Contract Safety Score</span>
+                  <span id="kpi-score-title">Contract Safety Score</span>
                   <span class="info-icon" title="Aggregated risk assessment score">ⓘ</span>
                 </div>
                 <span class="badge-ai-derived" title="Deterministic deduction algorithm">Audited Score</span>
@@ -1532,7 +1541,7 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- App Controller Script -->
-  <script src="app.js?v=2.8"></script>
+  <script src="app.js?v=2.9"></script>
 </body>
 
 </html>

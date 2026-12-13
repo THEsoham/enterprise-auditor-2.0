@@ -274,6 +274,9 @@ class MissingClauseDetector:
         "services": None,  # every BASELINE_CHECKS item
         "sale_of_goods": "SALE_OF_GOODS_CHECKS",
         "general": ["termination-clause-present", "liability-clause-present", "confidentiality-clause-present", "governing-law"],
+        # A job document's gaps ("joining date: to be notified") are shown with its key facts
+        "job_offer": [],
+        "job_description": [],
         "not_a_contract": [],
     }
 

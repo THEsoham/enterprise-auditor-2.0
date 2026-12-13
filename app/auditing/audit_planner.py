@@ -1,6 +1,7 @@
 import re
 from pydantic import BaseModel, Field
 
+from app.auditing.contract_profile import JOB_TYPES
 from app.auditing.obligation_extractor import CUSTOMER_ROLES, PROVIDER_ROLES
 
 
@@ -124,6 +125,19 @@ class AuditPlanner:
                 parties[key] = name or role
 
         return parties
+
+    @staticmethod
+    def job_parties(chunks: list[dict]) -> dict[str, str]:
+        """
+        A job document is read for the candidate (the Customer side) against the company (the
+        Provider side). The company's name is found later, with the key facts.
+        """
+        return {
+            "customer": "Candidate",
+            "provider": "Company",
+            "customer_role": "Candidate",
+            "provider_role": "Company",
+        }
 
     @staticmethod
     def _name_before(text: str) -> str | None:
@@ -460,16 +474,213 @@ class AuditPlanner:
         },
     ]
 
+    # Offer letters, appointment letters and job descriptions, read for the candidate
+    # (the Customer side; the company is the Provider side). Students meet these first.
+    JOB_PROBE_TEMPLATES = [
+        {
+            "probe_id": "probe-job-pay",
+            "category": "compensation",
+            "target_area": "Pay: Fixed vs Variable",
+            "keywords": [
+                "ctc", "cost to company", "lpa", "salary", "stipend", "compensation", "remuneration",
+                "variable", "incentive*", "fixed", "per annum", "per month", "gross", "in-hand", "take home",
+            ],
+            "query_template": (
+                "Break down the candidate's pay: the headline CTC or stipend, how much is fixed and guaranteed, "
+                "how much is variable, incentive- or performance-linked, and any lower pay during probation or "
+                "training. Does the headline figure overstate what the candidate is sure to receive?"
+            ),
+            "search_queries": [
+                "CTC fixed component variable pay incentives per annum",
+                "stipend per month during internship probation gross monthly pay",
+            ],
+            "priority": "critical",
+            "expected_type": "deal_breaker",
+        },
+        {
+            "probe_id": "probe-job-bond",
+            "category": "bond",
+            "target_area": "Bond, Penalties & Fees",
+            "keywords": [
+                "bond", "service agreement", "training cost*", "liquidated damages", "penalt*", "recover*",
+                "original certificate*", "original document*", "security deposit", "deposit", "surety",
+                "fee*", "pay the company", "minimum service",
+            ],
+            "query_template": (
+                "Must the candidate sign a service bond, stay a minimum period, pay a penalty or training cost "
+                "for leaving early, deposit money or original certificates, or pay any fee to apply or join? "
+                "State the amount and period."
+            ),
+            "search_queries": [
+                "service bond minimum period liquidated damages for leaving early",
+                "submit original certificates security deposit registration fee",
+            ],
+            "priority": "critical",
+            "expected_type": "deal_breaker",
+        },
+        {
+            "probe_id": "probe-job-notice",
+            "category": "termination",
+            "target_area": "Notice Period & Termination",
+            "keywords": ["notice period", "notice", "terminat*", "resign*", "relieving", "separation", "pay in lieu"],
+            "query_template": (
+                "What notice must the candidate give to resign, and what notice must the company give to end "
+                "the employment or internship? Can the company end it without notice or cause, including during "
+                "probation? Are both sides treated equally?"
+            ),
+            "search_queries": [
+                "notice period for resignation by the employee",
+                "company may terminate employment without notice during probation",
+            ],
+            "priority": "critical",
+            "expected_type": "deal_breaker",
+        },
+        {
+            "probe_id": "probe-job-probation",
+            "category": "probation",
+            "target_area": "Probation & Confirmation",
+            "keywords": ["probation*", "confirmation", "confirmed", "training period", "evaluation"],
+            "query_template": (
+                "How long is probation or training, can it be extended, what decides confirmation, and how do "
+                "pay and notice differ during it?"
+            ),
+            "search_queries": [
+                "probation period may be extended at the discretion of the company",
+                "confirmation subject to satisfactory performance",
+            ],
+            "priority": "high",
+            "expected_type": "watch_out",
+        },
+        {
+            "probe_id": "probe-job-conversion",
+            "category": "conversion",
+            "target_area": "Internship to Full-Time (PPO)",
+            "keywords": ["ppo", "pre-placement", "conversion", "convert*", "full-time", "full time", "based on performance", "evaluation"],
+            "query_template": (
+                "Is a full-time offer or PPO guaranteed after the internship, or only possible? On what conditions "
+                "and evaluations does conversion depend, and which pay band follows each outcome?"
+            ),
+            "search_queries": [
+                "pre-placement offer subject to performance during internship",
+                "full-time offer at compensation band based on evaluation outcome",
+            ],
+            "priority": "high",
+            "expected_type": "watch_out",
+        },
+        {
+            "probe_id": "probe-job-hours",
+            "category": "working_conditions",
+            "target_area": "Hours, Location & Transfers",
+            "keywords": [
+                "working hours", "working days", "shift*", "monday", "saturday", "location", "relocat*",
+                "transfer*", "posting", "work from home", "hybrid", "on-site", "onsite", "travel",
+            ],
+            "query_template": (
+                "What working days and hours, shifts and location does the role require, and can the company "
+                "transfer or relocate the candidate anywhere, or change shifts, at its discretion?"
+            ),
+            "search_queries": [
+                "working days Monday to Saturday working hours shifts",
+                "liable to be transferred to any location at the discretion of the company",
+            ],
+            "priority": "medium",
+            "expected_type": "watch_out",
+        },
+        {
+            "probe_id": "probe-job-conditions",
+            "category": "offer_conditions",
+            "target_area": "Offer Conditions & Revocation",
+            "keywords": [
+                "background verification", "background check", "revoke*", "withdraw*", "rescind*", "conditional",
+                "subject to", "medical", "documents", "joining date", "postpone*", "defer*",
+            ],
+            "query_template": (
+                "On what conditions can the company withdraw or change the offer or joining date (background "
+                "check, documents, marks, medical, business needs)? Is the joining date fixed or open-ended?"
+            ),
+            "search_queries": [
+                "offer may be withdrawn if background verification is unsatisfactory",
+                "joining date to be notified subject to business requirements",
+            ],
+            "priority": "high",
+            "expected_type": "watch_out",
+        },
+        {
+            "probe_id": "probe-job-restrictions",
+            "category": "restrictions",
+            "target_area": "Non-Compete, Moonlighting & IP",
+            "keywords": [
+                "non-compet*", "non compet*", "non-solicit*", "moonlight*", "exclusive*", "other employment",
+                "intellectual property", "invention*", "confidential*",
+            ],
+            "query_template": (
+                "After leaving, is the candidate barred from joining competitors or clients, and for how long? "
+                "Is outside work or study restricted, and does the company claim work the candidate does on "
+                "their own time?"
+            ),
+            "search_queries": [
+                "shall not join any competitor for a period after leaving",
+                "all inventions and intellectual property belong to the company",
+            ],
+            "priority": "high",
+            "expected_type": "watch_out",
+        },
+        {
+            "probe_id": "probe-job-clawback",
+            "category": "clawback",
+            "target_area": "Bonus Clawbacks & Repayments",
+            "keywords": [
+                "joining bonus", "sign-on", "signing bonus", "relocation", "retention bonus", "repay*",
+                "refund*", "clawback", "claw back", "recover*",
+            ],
+            "query_template": (
+                "Does the candidate have to repay a joining, relocation or retention bonus, or training costs, "
+                "if they leave before a set date? How much and within what period?"
+            ),
+            "search_queries": [
+                "joining bonus repayable if the employee leaves within twelve months",
+                "relocation allowance to be refunded on resignation",
+            ],
+            "priority": "high",
+            "expected_type": "watch_out",
+        },
+        {
+            "probe_id": "probe-job-benefits",
+            "category": "benefits",
+            "target_area": "Leave & Benefits",
+            "keywords": [
+                "leave", "holiday*", "insurance", "medical", "provident fund", "pf", "gratuity", "benefit*",
+                "allowance*", "reimburse*",
+            ],
+            "query_template": (
+                "What leave, insurance, provident fund, gratuity and other benefits does the candidate get, "
+                "and are any of them missing or unusually limited?"
+            ),
+            "search_queries": [
+                "paid leave entitlement per year and holidays",
+                "health insurance provident fund gratuity benefits",
+            ],
+            "priority": "medium",
+            "expected_type": "protection",
+        },
+    ]
+
     PROBES_BY_TYPE = {
         "services": ["GENERIC_PROBE_TEMPLATES"],
         "sale_of_goods": ["SALE_OF_GOODS_PROBE_TEMPLATES", "probe-indemnification", "probe-confidentiality"],
         "general": ["GENERIC_PROBE_TEMPLATES"],
+        "job_offer": ["JOB_PROBE_TEMPLATES"],
+        # A notice or job description rarely has restrictive clauses; ask what it does say
+        "job_description": [
+            "probe-job-pay", "probe-job-bond", "probe-job-conversion", "probe-job-probation",
+            "probe-job-hours", "probe-job-conditions",
+        ],
         "not_a_contract": [],
     }
 
     def templates_for(self, contract_type: str = "services") -> list[dict]:
         templates: list[dict] = []
-        generic = {t["probe_id"]: t for t in self.GENERIC_PROBE_TEMPLATES}
+        generic = {t["probe_id"]: t for t in self.GENERIC_PROBE_TEMPLATES + self.JOB_PROBE_TEMPLATES}
         for entry in self.PROBES_BY_TYPE.get(contract_type, ["GENERIC_PROBE_TEMPLATES"]):
             templates.extend(getattr(self, entry) if entry.isupper() else [generic[entry]])
         return templates
@@ -532,6 +743,8 @@ class AuditPlanner:
         falling back to generic probes for standard commercial areas.
         """
         parties = self.extract_parties(chunks)
+        if contract_type in JOB_TYPES:
+            parties = self.job_parties(chunks)
         detected_sections = self.detect_sections(chunks)
         templates = self.templates_for(contract_type)
 
@@ -556,7 +769,7 @@ class AuditPlanner:
                     absent_topics.append({
                         "target_area": template["target_area"],
                         "outcome": "not_found",
-                        "reasoning": "No clause on this topic was found anywhere in the contract.",
+                        "reasoning": "Nothing on this topic was found anywhere in the document.",
                     })
                     continue
             probes.append(AuditProbe(
@@ -571,7 +784,7 @@ class AuditPlanner:
             ))
 
         # Fallback safeguard: if no probes matched, include core generic probes so any document is audited
-        fallback_used = not probes and contract_type != "not_a_contract"
+        fallback_used = not probes and contract_type not in {"not_a_contract", *JOB_TYPES}
         if fallback_used:
             for template in templates[:5]:
                 probes.append(AuditProbe(

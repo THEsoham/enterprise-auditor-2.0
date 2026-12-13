@@ -74,6 +74,19 @@ class MarkdownExporter:
         md.append("---")
         md.append("")
 
+        # Offer letters and job descriptions: the facts a student needs first
+        stated = [f for f in report.get("key_facts") or [] if f.get("value") and f.get("value") != "Not stated"]
+        if stated:
+            md.append("## 📋 Key Facts")
+            md.append("")
+            md.append("| | |")
+            md.append("|---|---|")
+            for fact in stated:
+                where = f" (p. {fact['page']})" if fact.get("page") and report.get("page_numbers_reliable", True) else ""
+                value = str(fact["value"]).replace("|", "/")
+                md.append(f"| **{fact['label']}** | {value}{where} |")
+            md.append("")
+
         # 1. Health Score Dashboard
         md.append(f"## 1. 🛡️ Contract Health Dashboard")
         md.append("")

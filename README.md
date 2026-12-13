@@ -1,6 +1,6 @@
 # 🛡️ Enterprise Auditor 2.0
 
-> **Autonomous Enterprise Contract Auditing System** powered by Multi-Agent Courtroom Debate, Hybrid Retrieval (BM25 + Vector), Visual Layout Scanning, 100-Point Safety Scoring, and Executive Memo Generation.
+> **Contract, offer letter and job description auditing** powered by Multi-Agent Courtroom Debate, Hybrid Retrieval (BM25 + Vector), Visual Layout Scanning, 100-Point Safety Scoring, and Executive Memo Generation.
 
 [![Render Deploy](https://render.com/images/deploy-to-render-button.svg)](https://render.com)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
@@ -10,6 +10,11 @@
 ---
 
 ## 🌟 Key Capabilities
+
+0. **🎓 Offer Letters & Job Descriptions (for students)**
+   - Recognises offer / appointment letters and job descriptions / placement notices, and reads them for the candidate.
+   - **Key Facts** panel: company, role, CTC (fixed vs variable), stipend, probation, joining date, location, hours, eligibility, selection process, deadline, bond, notice period and benefits, each with its exact quote.
+   - Flags bonds and penalties, mostly-variable pay, one-sided notice periods, open-ended joining dates and other red flags. Job descriptions are not given a safety score, since they bind no one.
 
 1. **📄 Visual Page & Layout Scanner**
    - Extracts structured pricing/SLA tables using `pdfplumber`.

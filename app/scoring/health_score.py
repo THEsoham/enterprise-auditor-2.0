@@ -110,7 +110,15 @@ class HealthScore:
             f"{len(deal_breakers)} Deal-Breakers, {len(watch_out)} Watch Out, {len(protections)} Protections"
         )
 
-        if profile and profile.get("is_contract") is False:
+        if profile and profile.get("contract_type") == "job_description":
+            # A job description binds no one, so it gets no safety score; its red flags still count
+            final_health = None
+            rating = "Job Description"
+            headline = (
+                f"Job description — key facts extracted; {len(deal_breakers)} red flags, "
+                f"{len(watch_out)} to check, {len(protections)} good points"
+            )
+        elif profile and profile.get("is_contract") is False:
             # Scoring a job description or a report as a contract would be meaningless
             final_health = None
             rating = "Not a Contract"

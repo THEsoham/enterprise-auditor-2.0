@@ -58,6 +58,19 @@ The search index holds one contract at a time, so the previous contract is remov
 - A topic that does not appear in the contract at all is reported as "not found" without
   asking the AI.
 
+### Job documents (offer letters, appointment letters, job descriptions)
+- Recognised by hiring words (CTC, stipend, joining date, probation, designation, ...). Generic
+  words such as "employee" or "salary" only support the decision, so a services contract with a
+  staffing clause stays a contract. An offer or appointment letter is binding; a job description
+  or placement notice is not, so it gets no safety score.
+- Read for the **Candidate** (Customer side) against the **Company** (Provider side). The questions
+  are about pay (fixed vs variable), bonds, penalties and fees, notice period, probation, PPO
+  conversion, hours and transfers, offer conditions, non-compete, clawbacks and benefits.
+- **Key facts** (`app/auditing/job_facts.py`): 14 facts (company, role, CTC, stipend, probation,
+  joining date, location, hours, eligibility, selection process, deadline, bond, notice period,
+  benefits), asked 4 at a time from the passages that mention them, so a 30-page document fits the
+  model. A fact is kept only if its quote is in the document word for word.
+
 ## Step 6: Missing protections (`app/auditing/missing_clauses.py`)
 Rule-based checklist of 11 protections (disaster recovery, breach-notice window, data deletion,
 subprocessor notice, price-increase cap, ...), each marked PRESENT, VAGUE or MISSING.

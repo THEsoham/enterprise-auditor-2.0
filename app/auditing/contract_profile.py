@@ -1,7 +1,9 @@
 """
 Works out what kind of document was uploaded before it is audited:
 
-- whether it is a contract at all (a job description or a report is not),
+- whether it is a contract at all (a report is not),
+- whether it is a job document: an offer / appointment letter (binding on the candidate) or
+  a job description / placement notice (not binding, but full of facts a student needs),
 - which kind of contract it is, so it is checked against the right clause list
   (a vehicle sale needs warranties and title, not disaster-recovery SLAs),
 - whether it is an unfilled template, with blanks where the parties, price and
@@ -17,7 +19,8 @@ from pydantic import BaseModel, Field
 
 class ContractProfile(BaseModel):
     is_contract: bool = True
-    contract_type: str = "services"  # services | sale_of_goods | general | not_a_contract
+    # services | sale_of_goods | general | job_offer | job_description | not_a_contract
+    contract_type: str = "services"
     contract_type_label: str = "Services / SaaS Agreement"
     type_cues: list[str] = Field(default_factory=list)
     is_template: bool = False
@@ -31,8 +34,43 @@ TYPE_LABELS = {
     "services": "Services / SaaS Agreement",
     "sale_of_goods": "Sale of Goods Agreement",
     "general": "General Agreement",
+    "job_offer": "Offer / Appointment Letter",
+    "job_description": "Job Description / Placement Notice",
     "not_a_contract": "Not a Contract",
 }
+
+# Document types about a job, read from the candidate's side
+JOB_TYPES = {"job_offer", "job_description"}
+
+# Words that only a job document uses: hiring, pay packages, joining. Commercial contracts can
+# mention employees, salaries or notice periods (staffing and non-solicit clauses), so those
+# generic words below only support a decision, never make it.
+JOB_CUES_STRONG = [
+    "ctc", "cost to company", "lpa", "stipend", "designation", "profile offered", "job description",
+    "job title", "eligibility criteria", "joining date", "date of joining", "joining location",
+    "probation", "probation period", "internship", "ppo", "pre-placement", "recruitment drive",
+    "placement", "selection process", "variable pay", "candidate", "offer letter", "appointment letter",
+]
+JOB_CUES_WEAK = [
+    "salary", "compensation", "remuneration", "per annum", "employee", "employment", "role",
+    "responsibilities", "eligibility", "qualification", "interview", "notice period", "working hours",
+    "working days", "shift", "incentive", "bond", "service agreement", "work location", "intern",
+]
+JOB_CUES = JOB_CUES_STRONG + JOB_CUES_WEAK
+
+
+def is_job_document(strong: list[str], weak: list[str]) -> bool:
+    """Three hiring-specific cues, or two with clear support from generic job words."""
+    return len(strong) >= 3 or (len(strong) >= 2 and len(weak) >= 3)
+
+
+# Phrases that make a job document an offer: it offers this person the job, on terms
+OFFER_PHRASES = re.compile(
+    r"offer letter|letter of offer|offer of employment|pleased to (?:offer|appoint)|appointment letter|"
+    r"letter of appointment|you are hereby appointed|employment agreement|terms of (?:your )?employment|"
+    r"internship (?:offer|agreement)|accept(?:ance of)? (?:this|the) offer|sign(?:ed)? and return",
+    re.IGNORECASE,
+)
 
 # Words that show a document is a contract: legal formalities and binding language
 CONTRACT_MARKERS = [
@@ -143,6 +181,21 @@ def profile_contract(full_text: str) -> ContractProfile:
 
     term_blanks = _term_blanks(full_text or "")
     blanks = len(term_blanks)
+
+    # A job document is read for the candidate, whatever its legal wording
+    strong, weak = _distinct_cues(text, JOB_CUES_STRONG), _distinct_cues(text, JOB_CUES_WEAK)
+    if is_job_document(strong, weak):
+        job_cues = strong + weak
+        kind = "job_offer" if OFFER_PHRASES.search(text) else "job_description"
+        return ContractProfile(
+            # An offer letter binds the candidate once signed; a job description does not
+            is_contract=kind == "job_offer",
+            contract_type=kind,
+            contract_type_label=TYPE_LABELS[kind],
+            type_cues=job_cues,
+            blank_fields=blanks,
+            effective_date=find_effective_date(full_text),
+        )
 
     if not is_contract:
         return ContractProfile(

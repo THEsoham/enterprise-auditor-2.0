@@ -45,6 +45,13 @@ words for the sides: a Buyer, Client, Licensee or Tenant is the Customer side; a
 Vendor, Licensor or Landlord is the Provider side. For a sale of goods, an "as is" sale that
 disclaims all warranties, money paid before delivery with no refund promise, and risk passing
 to the Buyer before it has the goods are risks to the Buyer.
+In an offer letter, appointment letter, internship notice or job description, the Candidate
+(employee, intern, trainee, student) is the Customer side and the Company (employer) is the
+Provider side. Typical risks to the Candidate: pay that is mostly variable or conditional, a
+service bond or penalty for leaving, fees or deposits, a notice period longer for the Candidate
+than for the Company, open-ended probation, a joining date that is "to be notified", and broad
+non-compete or transfer rights. A plainly stated fixed salary, paid leave and benefits are
+protections.
 
 WHAT TO RETURN (status)
 - "supported": the evidence contains a clause on this topic that is a RISK or a PROTECTION

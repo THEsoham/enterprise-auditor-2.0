@@ -22,7 +22,8 @@ from app.retrieval.contextualizer import add_context
 from app.retrieval.retriever import Retriever
 from app.retrieval.bm25 import BM25Index
 from app.auditing.audit_planner import AuditPlanner, AuditProbe
-from app.auditing.contract_profile import profile_contract
+from app.auditing.contract_profile import JOB_TYPES, profile_contract
+from app.auditing.job_facts import JobFactsExtractor, company_name
 from app.auditing.missing_clauses import MissingClauseDetector
 from app.auditing.obligation_extractor import ObligationExtractor
 from app.debate.debate_graph import DebateEngine
@@ -36,7 +37,7 @@ from app.reports.markdown_exporter import MarkdownExporter
 
 # Bump when extraction, chunking or retrieval changes, so audits saved by an older
 # version are run again instead of being served from the cache (see main._saved_report)
-PIPELINE_VERSION = "2.8"
+PIPELINE_VERSION = "2.10"
 
 
 def _pages_label(pages: list[int]) -> str:
@@ -97,6 +98,29 @@ def section_outline(chunks: list[dict]) -> list[dict]:
             seen.add(title)
             outline.append({"title": title, "page": int(chunk.get("page_number") or 1)})
     return outline
+
+
+def keep_grounded_finding(finding: dict, verification: dict) -> dict:
+    """
+    A small local Skeptic often calls a finding "unsupported" even when its own reasoning cites
+    the text that supports it. When every quote in the finding was found word for word in the
+    document by code (the grounding check), that verdict is softened to AMBIGUOUS: the finding is
+    kept, marked as evidence unclear, and weighs half in the score. REJECTED (the Skeptic read the
+    text as contradicting the claim) and a failed quote check still remove the finding.
+    """
+    verdict = str(verification.get("verdict", "")).upper()
+    evidence = finding.get("evidence") or []
+    all_quotes_grounded = bool(evidence) and all(item.get("grounded") for item in evidence)
+    if verdict != "UNSUPPORTED" or verification.get("verifier_model") == "grounding-check" or not all_quotes_grounded:
+        return verification
+    return {
+        **verification,
+        "verdict": "AMBIGUOUS",
+        "reasoning": (
+            "The Skeptic called this unsupported, but every quote was found word for word in the "
+            f"document, so it is kept as uncertain. Skeptic's note: {verification.get('reasoning', '')}"
+        ),
+    }
 
 
 class AuditPipeline:
@@ -218,6 +242,15 @@ class AuditPipeline:
         )
         parties = plan.parties
 
+        # A job document gets its key facts (pay, role, dates, eligibility) for the student
+        key_facts: list[dict] = []
+        if profile.contract_type in JOB_TYPES:
+            print("  -> Extracting key facts for the candidate...")
+            key_facts = JobFactsExtractor(self.retriever).extract()
+            company = company_name(key_facts)
+            if company:
+                parties = {**parties, "provider": company}
+
         # Needs the parties, to tell whose signature block is whose
         if source_format:
             signature_status = self.signature_analyzer.not_assessed(source_format)
@@ -288,6 +321,7 @@ class AuditPipeline:
                 if not finding or not verification:
                     return None
 
+                verification = keep_grounded_finding(finding, verification)
                 verdict = str(verification.get("verdict", "")).upper()
                 if verdict in {"REJECTED", "UNSUPPORTED", "UNVERIFIED"}:
                     print(f"  [DROPPED] '{target_area}': {verdict} ({verification.get('verifier_model', '')})")
@@ -386,6 +420,7 @@ class AuditPipeline:
             section_outline=section_outline(raw_chunks),
             source_format=source_format,
             contract_profile=profile.model_dump(),
+            key_facts=key_facts,
             extraction_notes=self.extraction_notes,
             dropped_findings=dropped,
             checked_areas=checked_areas,
