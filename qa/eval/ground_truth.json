@@ -250,7 +250,7 @@
       }
     },
     "QA_Hard_Contract.pdf": {
-      "pdf": "qa/parser_eval/QA_Hard_Contract.pdf",
+      "pdf": "qa/QA_Hard_Contract.pdf",
       "health_score_max": 40,
       "facts": {
         "contract_type": "services",

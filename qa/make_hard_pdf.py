@@ -1,16 +1,15 @@
 """
-A harder version of the QA contract for comparing PDF parsers: typeset with PyMuPDF Story
+A harder version of the QA contract for testing PDF extraction: typeset with PyMuPDF Story
 (so it contains "fi"/"fl" ligatures), a running header and footer on every page, and the
 fee table placed so it splits across a page break.
-Run with the project venv: .venv/Scripts/python.exe qa/parser_eval/make_hard_pdf.py
+Run with the project venv: .venv/Scripts/python.exe qa/make_hard_pdf.py
 """
 import sys
 from pathlib import Path
 
 import pymupdf as fitz
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "qa"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_test_contract import BODY  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "QA_Hard_Contract.pdf"
