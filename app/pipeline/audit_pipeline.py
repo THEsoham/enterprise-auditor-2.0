@@ -330,7 +330,9 @@ class AuditPipeline:
                     }
                 }
 
-        max_workers = min(len(probes_to_run), 4) if probes_to_run else 1
+        # A local model server answers one request at a time well; more only queue up
+        from app import llm
+        max_workers = min(len(probes_to_run), llm.parallel_requests()) if probes_to_run else 1
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             probe_results = list(pool.map(_execute_single_probe, probes_to_run))
 

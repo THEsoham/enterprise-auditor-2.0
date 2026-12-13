@@ -169,7 +169,6 @@ def test_section_keys_and_references():
 
 
 def test_search_adds_the_rest_of_a_split_section_and_what_it_refers_to(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
     liability = "Provider's liability is capped at the fees paid. " * 60
     pages = [
         {"page_number": 1, "text": f"1. FEES\nCustomer shall pay the fees in Schedule B.\n9. LIABILITY\n{liability}"

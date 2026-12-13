@@ -1,8 +1,6 @@
 import json
-import os
 
-from openai import OpenAI
-
+from app import llm
 from app.chunking.chunk_models import page_label
 from app.verification.verifier import parse_json_object
 
@@ -215,8 +213,9 @@ def format_evidence(evidence: list[dict]) -> str:
 
 class FindingGenerator:
     def __init__(self, model: str | None = None):
-        self.client = OpenAI()
-        self.model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+        self.model = model or llm.auditor_model()
+        # The model call, replaceable in tests
+        self.chat = llm.chat_json
         # How the last call ended: "supported", "no_issue", "not_found", "unsupported" or "unreadable",
         # with the Auditor's reason, so "nothing to report" is not mistaken for a lost finding
         self.last_status = ""
@@ -271,18 +270,15 @@ return "no_issue" or "not_found" instead."""
         return self._complete(prompt=prompt)
 
     def _complete(self, prompt: str) -> dict | None:
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=[
+        content = self.chat(
+            [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
             ],
-            temperature=0,
-            response_format={"type": "json_object"},
-            timeout=30.0,
+            model=self.model,
         )
 
-        finding = parse_json_object(response.choices[0].message.content)
+        finding = parse_json_object(content)
 
         # An unreadable reply or a "nothing to report" answer is not a finding;
         # never substitute a made-up one.

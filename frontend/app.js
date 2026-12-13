@@ -491,6 +491,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try { renderScanner(data.signature_status || data.signatures, data.tables); } catch (e) { console.warn("renderScanner warning:", e); }
     try { renderPipelineStats(data); } catch (e) { console.warn("renderPipelineStats warning:", e); }
     try { renderExecutiveReport(data); } catch (e) { console.warn("renderExecutiveReport warning:", e); }
+    try { renderNotContractState(data); } catch (e) { console.warn("renderNotContractState warning:", e); }
 
     // Update nav counter badges
     try {
@@ -505,6 +506,24 @@ document.addEventListener("DOMContentLoaded", () => {
       if (navCountDates) navCountDates.textContent = dateCount;
     } catch (_) {}
   }
+
+  function isNotContract(data) {
+    return data?.contract_profile?.is_contract === false || data?.health?.rating === "Not a Contract";
+  }
+
+  // A job ad or notice gets a plain explanation, not an empty audit with contract-only labels
+  function renderNotContractState(data) {
+    const notContract = isNotContract(data);
+    const notice = document.getElementById("not-contract-notice");
+    if (notice) notice.hidden = !notContract;
+    const sigBadge = document.getElementById("card-sig-status-badge");
+    if (sigBadge) sigBadge.style.display = notContract ? "none" : "flex";
+    if (notContract && bannerPartiesSubtitle) {
+      bannerPartiesSubtitle.textContent = "No contracting parties found";
+    }
+  }
+
+  document.getElementById("btn-not-contract-upload")?.addEventListener("click", () => openUploadModal());
 
   // 1. Contract Header Banner
   function renderBanner(data) {
@@ -1232,8 +1251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     UNVERIFIED: { cls: "verdict-unsupported", label: "! Verdict: Unverified — verifier unavailable" },
   };
 
-  // "gemini:gemini-3.6-flash" -> "Gemini gemini-3.6-flash"
-  // Show the verifier that actually answered, not the one configured: a failing Gemini key falls back to OpenAI
+  // "local:qwen3.5:4b" -> "qwen3.5:4b (local)"; older saved reports name Gemini or OpenAI models
   function updateVerifierBadge(model) {
     const badge = document.getElementById("verifier-model-badge");
     if (badge && model && model !== "none" && model !== "grounding-check") badge.textContent = describeVerifier(model);
@@ -1242,9 +1260,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function describeVerifier(model) {
     if (!model || model === "none") return "Skeptic Verifier";
     if (model === "grounding-check") return "Automatic quote check";
-    const [provider, name] = model.split(":");
-    if (!name) return model;
-    // OpenAI also writes the findings, so its verdicts are labelled as the backup check
+    const sep = model.indexOf(":");
+    if (sep === -1) return model;
+    const provider = model.slice(0, sep);
+    const name = model.slice(sep + 1);
+    if (provider === "local") return `${name} (local)`;
+    // Reports saved before the switch to local models
     if (provider === "openai") return `OpenAI ${name} (backup verifier)`;
     return name.toLowerCase().startsWith(provider) ? name : `Gemini ${name}`;
   }
@@ -1371,7 +1392,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div class="speaker-meta-wrap">
               <span class="speaker-name">${i === 0 ? "Lead Auditor" : `Auditor Revision (Round ${escapeHtml(String(round.round))})`}</span>
-              <span class="speaker-role">OpenAI • RISK PROSECUTION</span>
+              <span class="speaker-role">Local model • RISK PROSECUTION</span>
             </div>
           </div>
           <div class="arena-speech-bubble" id="auditor-bubble-${i}"></div>

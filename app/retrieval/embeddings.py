@@ -1,13 +1,16 @@
 from dotenv import load_dotenv
-from openai import OpenAI
+
+from app import llm
 
 load_dotenv()
 
 
 class EmbeddingService:
-    def __init__(self, model: str = "text-embedding-3-small"):
-        self.client = OpenAI()
-        self.model = model
+    """Text embeddings from the local model server (see app/llm.py)."""
+
+    def __init__(self, model: str | None = None):
+        self.client = llm.client()
+        self.model = model or llm.embedding_model()
 
     def embed(self, text: str) -> list[float]:
         response = self.client.embeddings.create(
@@ -21,8 +24,8 @@ class EmbeddingService:
         if not texts:
             return []
 
-        # Batch in chunks of 256
-        batch_size = 256
+        # Batch in chunks of 64, small enough for a local model server
+        batch_size = 64
         results: list[list[float]] = []
         for i in range(0, len(texts), batch_size):
             batch = texts[i : i + batch_size]

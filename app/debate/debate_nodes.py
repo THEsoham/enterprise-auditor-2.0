@@ -1,7 +1,7 @@
 import copy
 
 from app.auditing.auditor import Auditor
-from app.verification.verifier import GeminiVerifier
+from app.verification.verifier import Verifier
 from app.verification.grounding import ground_evidence
 from app.verification.verification_models import VerificationResult
 
@@ -10,7 +10,7 @@ class DebateNodes:
 
     def __init__(self):
         self.auditor = Auditor()
-        self.verifier = GeminiVerifier()
+        self.verifier = Verifier()
 
     def initial_audit(self, state: dict) -> dict:
 

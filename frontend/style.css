@@ -777,6 +777,49 @@ section[id] {
 /* ==========================================================================
    OVERVIEW SCREEN: 4-COLUMN TOP METRIC CARDS
    ========================================================================== */
+.not-contract-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.not-contract-notice[hidden] {
+  display: none;
+}
+
+.not-contract-notice-title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+}
+
+.not-contract-notice-text {
+  max-width: 68ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.not-contract-notice .btn-dark {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .not-contract-notice {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .metric-cards-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

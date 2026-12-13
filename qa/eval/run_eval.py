@@ -4,7 +4,7 @@ Scores audits of the QA contracts against qa/eval/ground_truth.json.
     # Score the audits already saved in data/reports (free, no API calls)
     .venv/Scripts/python.exe qa/eval/run_eval.py
 
-    # Run fresh audits first (uses the OpenAI and Gemini keys in .env), 3 times each
+    # Run fresh audits first (uses the local models set in .env), 3 times each
     .venv/Scripts/python.exe qa/eval/run_eval.py --run --repeat 3 --label baseline
 
     # Score one report file

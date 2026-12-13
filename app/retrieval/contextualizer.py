@@ -7,7 +7,7 @@ keyword-indexed with it (never shown as contract text, never used for quote chec
   "From: MASTER SERVICES AGREEMENT between Northstar Analytics and Meridian Cloud."
 - with CONTEXTUAL_CHUNKS=llm: one AI-written sentence per chunk saying what it covers,
   e.g. "Exceptions to the limitation of liability for fraud and data breaches."
-  This costs one small OpenAI call per ~20 chunks when a contract is indexed.
+  This costs one local-model call per ~20 chunks when a contract is indexed.
 """
 
 import json
@@ -47,7 +47,7 @@ def add_context(chunks: list[dict], parties: dict | None = None) -> None:
     for chunk in chunks:
         chunk.setdefault("metadata", {})["context"] = context
 
-    if os.getenv("CONTEXTUAL_CHUNKS", "").strip().lower() == "llm" and os.getenv("OPENAI_API_KEY"):
+    if os.getenv("CONTEXTUAL_CHUNKS", "").strip().lower() == "llm":
         try:
             for start in range(0, len(chunks), LLM_BATCH):
                 batch = chunks[start:start + LLM_BATCH]
@@ -59,15 +59,14 @@ def add_context(chunks: list[dict], parties: dict | None = None) -> None:
 
 
 def _summaries(chunks: list[dict], context: str) -> list[str]:
-    from openai import OpenAI
+    from app import llm
 
     passages = "\n\n".join(
         f"[{i}] Section: {c.get('section') or ''}\n{c.get('text', '')[:LLM_CHUNK_CHARS]}"
         for i, c in enumerate(chunks)
     )
-    response = OpenAI().chat.completions.create(
-        model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-        messages=[
+    content = llm.chat_json(
+        [
             {"role": "system", "content": "You label contract passages for search. Return only JSON."},
             {
                 "role": "user",
@@ -80,11 +79,8 @@ def _summaries(chunks: list[dict], context: str) -> list[str]:
                 ),
             },
         ],
-        temperature=0,
-        response_format={"type": "json_object"},
-        timeout=30.0,
     )
-    data = json.loads(response.choices[0].message.content)
+    data = json.loads(content)
     summaries = [""] * len(chunks)
     for item in data.get("summaries", []):
         index = int(item.get("index", -1))

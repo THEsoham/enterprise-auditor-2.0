@@ -71,7 +71,6 @@ def test_questions_are_neutral():
 
 @pytest.fixture
 def retriever(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
     r = Retriever()
     r.reranker = Reranker("none")
     return r
@@ -110,7 +109,7 @@ def test_whole_document_mode_has_a_size_limit(retriever, monkeypatch):
 
 
 def _fake_vector(retriever, chunks, ranking_by_query):
-    """Vector search that returns a fixed ranking per query, without OpenAI or Chroma."""
+    """Vector search that returns a fixed ranking per query, without a model server or Chroma."""
     by_id = {c["chunk_id"]: c for c in chunks}
     retriever.embedding_service = SimpleNamespace(embed_batch=lambda queries: [None] * len(queries))
 
@@ -165,7 +164,6 @@ def test_reranker_backend_choice(monkeypatch):
     monkeypatch.setattr(reranker, "_fastembed_available", lambda: False)
     monkeypatch.delenv("COHERE_API_KEY", raising=False)
     monkeypatch.setenv("RERANKER", "auto")
-    monkeypatch.setenv("OPENAI_API_KEY", "x")
     assert reranker.choose_backend() == "llm"
     monkeypatch.setenv("COHERE_API_KEY", "y")
     assert reranker.choose_backend() == "cohere"
@@ -218,12 +216,11 @@ def _generator_replying(reply: dict):
     generator.last_status = generator.last_reasoning = ""
     sent = {}
 
-    def create(**kwargs):
-        sent.update(kwargs)
-        message = SimpleNamespace(content=json.dumps(reply))
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    def chat(messages, model=None):
+        sent.update(messages=messages, model=model)
+        return json.dumps(reply)
 
-    generator.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    generator.chat = chat
     return generator, sent
 
 

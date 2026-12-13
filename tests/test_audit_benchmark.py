@@ -15,7 +15,7 @@ from app.scoring.risk_scorer import RiskScorer
 from app.scoring.health_score import HealthScore
 from app.graph.graph_builder import GraphBuilder
 from app.verification.grounding import ground_evidence, quote_in_text
-from app.verification.verifier import GeminiVerifier, parse_json_object
+from app.verification.verifier import Verifier, parse_json_object
 from app.auditing.finding_generator import FindingGenerator
 
 
@@ -281,10 +281,9 @@ def test_quote_grounding_rejects_paraphrases():
 
 
 def test_verifier_never_fabricates_acceptance(monkeypatch):
-    """When every verifier model fails, the verdict is UNVERIFIED, not ACCEPTED."""
-    verifier = GeminiVerifier()
-    monkeypatch.setattr(verifier, "_gemini_verify", lambda prompt: (None, ""))
-    monkeypatch.setattr(verifier, "_openai_verify", lambda prompt: (None, ""))
+    """When the verifier model fails, the verdict is UNVERIFIED, not ACCEPTED."""
+    verifier = Verifier()
+    monkeypatch.setattr(verifier, "_local_verify", lambda prompt: (None, ""))
 
     result = verifier.verify(
         finding={"claim": "x"},
@@ -294,7 +293,7 @@ def test_verifier_never_fabricates_acceptance(monkeypatch):
     assert result["confidence"] == 0.0
 
     # Garbage replies are also not treated as acceptance
-    monkeypatch.setattr(verifier, "_openai_verify", lambda prompt: ("not json at all", "openai:test"))
+    monkeypatch.setattr(verifier, "_local_verify", lambda prompt: ("not json at all", "local:test"))
     assert verifier.verify(finding={"claim": "x"}, evidence=[])["verdict"] == "UNVERIFIED"
 
     assert parse_json_object('```json\n{"verdict": "ACCEPTED"}\n```') == {"verdict": "ACCEPTED"}
@@ -471,35 +470,28 @@ def test_signing_page_found_with_any_wording_and_all_parties_read(tmp_path):
     assert result.parties[2].party_role == "Other Party"
 
 
-def test_verifier_fallback_is_flagged_and_uses_a_different_model(monkeypatch):
-    """A verdict from the OpenAI backup is labelled, and is not from the Auditor's model."""
-    monkeypatch.setenv("OPENAI_MODEL", "gpt-4o-mini")
-    monkeypatch.delenv("OPENAI_VERIFIER_MODEL", raising=False)
-    verifier = GeminiVerifier()
-    assert verifier.openai_model != "gpt-4o-mini"
+def test_verifier_uses_a_different_model_from_the_auditor(monkeypatch):
+    """A model never checks its own work, and the verdict names the local model that gave it."""
+    from app import llm
 
-    monkeypatch.setattr(verifier, "_gemini_verify", lambda prompt: (None, ""))
-    monkeypatch.setattr(verifier, "_openai_verify", lambda prompt: ('{"verdict": "ACCEPTED"}', "openai:gpt-4o"))
-    assert verifier.verify(finding={"claim": "x"}, evidence=[])["verifier_is_fallback"] is True
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("LLM_VERIFIER_MODEL", raising=False)
+    verifier = Verifier()
+    assert verifier.model != llm.auditor_model()
 
-    monkeypatch.setattr(verifier, "_gemini_verify", lambda prompt: ('{"verdict": "ACCEPTED"}', "gemini:test"))
-    assert verifier.verify(finding={"claim": "x"}, evidence=[])["verifier_is_fallback"] is False
+    monkeypatch.setattr(verifier, "_local_verify", lambda prompt: ('{"verdict": "ACCEPTED"}', f"local:{verifier.model}"))
+    result = verifier.verify(finding={"claim": "x"}, evidence=[])
+    assert result["verdict"] == "ACCEPTED"
+    assert result["verifier_model"] == f"local:{verifier.model}"
+    assert result["verifier_is_fallback"] is False
 
 
 def test_finding_generator_returns_none_instead_of_inventing(monkeypatch):
     """An unreadable or 'unsupported' LLM reply produces no finding."""
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     generator = FindingGenerator()
 
     for reply in ["sorry, I cannot help", '{"status": "unsupported"}']:
-        class FakeCompletions:
-            @staticmethod
-            def create(**kwargs):
-                message = type("M", (), {"content": reply})
-                choice = type("C", (), {"message": message})
-                return type("R", (), {"choices": [choice]})
-
-        monkeypatch.setattr(generator.client.chat, "completions", FakeCompletions)
+        generator.chat = lambda messages, model=None, reply=reply: reply
         evidence = [{"chunk_id": "c1", "text": "t", "metadata": {"page_number": 1, "section": ""}}]
         assert generator.generate(query="q", evidence=evidence) is None
 

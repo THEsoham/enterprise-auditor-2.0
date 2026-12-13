@@ -46,8 +46,8 @@ The search index holds one contract at a time, so the previous contract is remov
 
 ## Step 4: Build the search index (`app/retrieval/`), **AI used**
 - **BM25** keyword search (written in code, k1 = 1.5, b = 0.75).
-- **Embeddings**: OpenAI `text-embedding-3-small`, stored in **ChromaDB** (vector search).
-- Optional: `gpt-4o-mini` writes a short label for each chunk (off by default, `CONTEXTUAL_CHUNKS`).
+- **Embeddings**: local `nomic-embed-text` (Ollama), stored in **ChromaDB** (vector search).
+- Optional: the local Auditor model writes a short label for each chunk (off by default, `CONTEXTUAL_CHUNKS`).
 
 ## Step 5: Plan the audit (`app/auditing/audit_planner.py`, `contract_profile.py`)
 - Finds the parties and their roles (Customer / Provider), the contract type, the effective
@@ -66,20 +66,19 @@ subprocessor notice, price-increase cap, ...), each marked PRESENT, VAGUE or MIS
 Finds every time limit ("within 30 days"), who it applies to, and whether it is a duty or a right.
 
 ## Step 8: AI debate on each question (`app/debate/debate_graph.py`, LangGraph), **AI used**
-For each question, up to 4 at a time:
+For each question, one at a time by default (`LLM_PARALLEL`):
 
 1. **Retrieve** the relevant clauses: BM25 + vector search merged with **Reciprocal Rank
-   Fusion** (k = 60), then a **reranker** (Cohere, fastembed, or `gpt-4o-mini`). Small contracts
-   (under 30,000 tokens) are sent whole instead. Clause references ("see Section 4.3") are
+   Fusion** (k = 60), then a **reranker** (fastembed, or the local Auditor model). Small contracts
+   (under 6,000 tokens, to fit the model's 12K context) are sent whole instead. Clause references ("see Section 4.3") are
    followed, up to 2 hops.
-2. **Auditor**, OpenAI `gpt-4o-mini`: answers the question as a finding: risk or protection,
+2. **Auditor**, local `contract-auditor` (`qwen3.5:4b`): answers the question as a finding: risk or protection,
    severity, plain-English summary, word-for-word quotes, clause balance.
 3. **Quote check** (code, not AI): every quote must appear word for word in the contract;
    a partly changed quote keeps only its exact sentences.
-4. **Verifier**, Google Gemini (`gemini-3.8-flash`, then `3.6-flash`, then `3.5-flash-lite`;
-   OpenAI `gpt-4o` if all fail): checks the finding against the text and gives a verdict:
-   ACCEPTED, CORRECTED, AMBIGUOUS, REJECTED or UNSUPPORTED. Per-minute rate limits are
-   retried; a model out of daily quota is skipped until it resets.
+4. **Verifier**, local `contract-skeptic` (`qwen2.5:3b`): checks the finding against the text
+   and gives a verdict: ACCEPTED, CORRECTED, AMBIGUOUS, REJECTED or UNSUPPORTED. If it fails
+   or replies with unreadable JSON, the finding is UNVERIFIED and dropped.
 5. **Rebuttal**: if the verdict is CORRECTED or AMBIGUOUS, the Auditor revises its finding and
    the Verifier checks again (2 rounds by default, `MAX_DEBATE_ROUNDS`).
 
@@ -87,10 +86,12 @@ For each question, up to 4 at a time:
 | Setting | Value | Why |
 |---|---|---|
 | Temperature | 0 (every call) | Same contract, same answer (nearly) |
-| Output format | JSON only (`response_format: json_object` / `application/json`) | Code reads the fields directly |
+| Output format | JSON only (`response_format: json_object`) | Code reads the fields directly |
+| Thinking | Off (`reasoning_effort: none`) | Thinking models otherwise run out of room before the JSON |
+| Context | 12,288 tokens (`scripts/setup_local_models.py`) | Ollama's default 4K is smaller than one prompt |
 | Prompts | System prompt with fixed rules + user prompt with question and contract text | Rules stay the same for every question |
-| Two providers | OpenAI audits, Gemini verifies | A model never checks its own work |
-| Timeouts | 20–30 s per call | A slow model fails over instead of freezing the upload |
+| Two models | Qwen 3.5 4B audits, Qwen 2.5 3B verifies | A model never checks its own work |
+| Timeouts | 300 s per call (`LLM_TIMEOUT`) | Local models are slow; a stuck call still ends |
 | Not set | `max_tokens`, `seed`, `top_p` | Provider defaults |
 
 ## Step 9: Score, map and memo (`app/scoring/`, `app/graph/`, `app/reports/`)

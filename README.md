@@ -16,13 +16,13 @@
    - Analyzes execution signature blocks for missing or unilateral signatures using `PyMuPDF`.
 
 2. **🔍 Hybrid Retrieval Engine**
-   - Combines BM25 lexical keyword search with high-speed batched vector embeddings (`text-embedding-3-small`) in ChromaDB.
+   - Combines BM25 lexical keyword search with vector embeddings from a local model (`nomic-embed-text`) in ChromaDB.
    - Reciprocal Rank Fusion (RRF) for resilient, pinpoint clause retrieval.
 
 3. **⚖️ AI Courtroom Multi-Agent Debate**
-   - **Auditor Agent (`gpt-4o-mini`)**: Probes the contract for hidden risks, asymmetries, and non-standard terms.
+   - **Auditor Agent (local `qwen3.5:4b`)**: Probes the contract for hidden risks, asymmetries, and non-standard terms.
    - **Quote Grounding Check (code, not an LLM)**: Every quoted piece of evidence must appear verbatim in the retrieved contract text; paraphrased or invented quotes are discarded and the chunk ID / page are corrected to where the text really is.
-   - **Skeptic Verifier (`gemini-3.8-flash` → `gemini-3.6-flash` → `gpt-4o-mini`)**: Adversarially challenges findings against the cited text. Each verdict records which model produced it (`verifier_model`). If every verifier fails, the finding is marked `UNVERIFIED` and dropped — never silently accepted.
+   - **Skeptic Verifier (local `qwen2.5:3b`, a different model from the Auditor)**: Adversarially challenges findings against the cited text. Each verdict records which model produced it (`verifier_model`). If the verifier fails, the finding is marked `UNVERIFIED` and dropped — never silently accepted.
    - **Stopping Rules**: Automatic convergence or structured rebuttal when claims are ambiguous.
 
 4. **🎯 3 Plain-English Risk Categories**
@@ -41,33 +41,38 @@
 
 ---
 
-## 🚀 One-Click Deploy to Render
+## 🧠 Local AI (no OpenAI or Gemini)
 
-### Option A: Deploy via Blueprint (`render.yaml`)
+Every AI step runs on a local model server, [Ollama](https://ollama.com), so no contract text
+is sent to an outside AI service and there is no per-audit API bill.
 
-1. Fork or push this repository to your GitHub account.
-2. Log in to [Render Dashboard](https://dashboard.render.com).
-3. Click **New +** → **Blueprint**.
-4. Connect your GitHub repository.
-5. In the Environment Variables prompt:
-   - Enter your `OPENAI_API_KEY`.
-   - (Optional) Enter your `GEMINI_API_KEY`.
-6. Click **Apply**. Render will automatically build and launch your service!
+| Role | Default model | Setting |
+|---|---|---|
+| Auditor (writes findings) | `contract-auditor` = `qwen3.5:4b`, 12K context | `LLM_MODEL` |
+| Skeptic (checks findings) | `contract-skeptic` = `qwen2.5:3b`, 12K context | `LLM_VERIFIER_MODEL` |
+| Embeddings | `nomic-embed-text` | `LLM_EMBED_MODEL` |
 
-### Option B: Deploy as a Web Service Manually
+1. Install Ollama and start it.
+2. Create the models (pulls any missing base model, then sets a 12K-token context, since
+   Ollama's default 4K is smaller than one audit prompt and is cut off silently):
+   ```bash
+   python scripts/setup_local_models.py
+   ```
+3. `GET /api/health` reports whether the model server answers and which models are missing.
 
-1. Click **New +** → **Web Service** on Render.
-2. Select your repository.
-3. Configure the settings:
-   - **Runtime**: `Python`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `python run.py`
-4. Add Environment Variables:
-   - `OPENAI_API_KEY`: `your_openai_api_key`
-   - `OPENAI_MODEL`: `gpt-4o-mini`
-   - `PYTHON_VERSION`: `3.11.9`
-   - `HOST`: `0.0.0.0`
-5. Click **Create Web Service**.
+Both models fit a 6 GB laptop GPU. Small local models are slower and less accurate than
+hosted ones: expect an audit to take several minutes, and check results with the QA set in `qa/`.
+
+## 🚀 Deploying
+
+Render's free plan has no GPU and 512 MB of memory, so it cannot run the models.
+
+* **Simplest:** run the whole app on the machine that runs Ollama and expose it with a tunnel
+  (e.g. Cloudflare Tunnel). No Render needed.
+* **Render + your machine:** deploy with `render.yaml` and set `LLM_BASE_URL` to the public
+  HTTPS address of a tunnel to Ollama (ending in `/v1`). Ollama itself has no login, so put
+  the tunnel behind an access check and set `LLM_API_KEY` to the key it expects. Audits fail
+  whenever that machine is off or asleep.
 
 ---
 
@@ -98,15 +103,12 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
-Copy `.env.example` to `.env` and provide your API keys:
+### 4. Configure Environment Variables and Local Models
+Copy `.env.example` to `.env` (the defaults work with Ollama on the same machine), then
+create the local models:
 ```bash
 cp .env.example .env
-```
-Edit `.env`:
-```env
-OPENAI_API_KEY=sk-your-openai-key-here
-OPENAI_MODEL=gpt-4o-mini
+python scripts/setup_local_models.py
 ```
 
 ### 5. Run the Application
@@ -168,7 +170,7 @@ enterprise-auditor/
 
 ## 🔒 Security & Privacy
 
-* Contract text is sent to OpenAI and Google Gemini for embeddings, findings and verification, so do not upload confidential contracts without an appropriate agreement with those providers.
+* Contract text is processed only by the local model server set in `LLM_BASE_URL`. If that server is reached through a tunnel, protect the tunnel with an access check: Ollama has no login of its own.
 * On hosts without a persistent disk, such as Render's free plan, uploads and reports are lost on restart or redeploy.
 * API keys and secrets are never committed to version control (`.env` is excluded in `.gitignore`).
 * Embeddings and index files are stored in local storage and excluded from public git history.

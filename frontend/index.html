@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500;1,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=2.4">
+  <link rel="stylesheet" href="style.css?v=2.6">
 </head>
 
 <body>
@@ -250,7 +250,7 @@
           <div class="trust-item">
             <div class="trust-title">Your Data, Your Server</div>
             <div class="trust-desc">Uploaded contracts and reports are stored on the server that runs this app.
-              Contract text is sent to the OpenAI and Google Gemini APIs for analysis, under their API data terms.</div>
+              Contract text is analysed by AI models running on our own machine; it is not sent to any outside AI service.</div>
           </div>
           <div class="trust-item">
             <div class="trust-title">Dual-Agent Consensus</div>
@@ -411,6 +411,18 @@
         <!-- SCREEN 1: OVERVIEW SCREEN                                    -->
         <!-- ============================================================ -->
         <section class="screen active" id="screen-overview">
+
+          <!-- Shown instead of an empty audit when the upload is not a contract -->
+          <div class="not-contract-notice" id="not-contract-notice" role="status" hidden>
+            <div class="not-contract-notice-body">
+              <h2 class="not-contract-notice-title">This doesn't look like a contract</h2>
+              <p class="not-contract-notice-text" id="not-contract-notice-text">
+                The checks here are for agreements between parties: termination, liability, indemnities, renewals.
+                This document has no contracting parties or binding terms, so there was nothing to audit.
+              </p>
+            </div>
+            <button type="button" class="btn-dark btn-sm" id="btn-not-contract-upload">Upload a contract</button>
+          </div>
 
           <!-- 4-Column Metric Cards Grid -->
           <div class="metric-cards-grid-4">
@@ -859,12 +871,12 @@
                   <div>
                     <h2 style="font-family: var(--font-serif); font-size: 20px; font-weight: 600; margin: 0;">AI Dual-Model Debate Arena</h2>
                     <p style="font-size: 13px; color: var(--text-muted); margin: 3px 0 0 0;">
-                      Live adversarial cross-examination between <strong>OpenAI Lead Auditor</strong> and <strong>Gemini Skeptic</strong>.
+                      Live adversarial cross-examination between two different local models: the <strong>Lead Auditor</strong> and the <strong>Skeptic</strong>.
                     </p>
                   </div>
                 </div>
                 <div class="model-pair-pill">
-                  <span class="model-badge-openai">OpenAI GPT-4o-mini</span>
+                  <span class="model-badge-openai">Lead Auditor (local)</span>
                   <span class="model-badge-vs">vs</span>
                   <span class="model-badge-gemini" id="verifier-model-badge">Skeptic Verifier</span>
                 </div>
@@ -902,7 +914,7 @@
                 <div>
                   <h3 class="suggested-topics-title">Suggested Debate Topics</h3>
                   <p class="suggested-topics-subtitle">
-                    Select any commercial risk topic below to initiate an adversarial cross-examination between OpenAI and Gemini.
+                    Select any commercial risk topic below to initiate an adversarial cross-examination between the Auditor and the Skeptic.
                   </p>
                 </div>
                 <span class="badge-ai-derived" style="font-size: 11px;">8 Core Exposure Probes</span>
@@ -1520,7 +1532,7 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- App Controller Script -->
-  <script src="app.js?v=2.6"></script>
+  <script src="app.js?v=2.8"></script>
 </body>
 
 </html>

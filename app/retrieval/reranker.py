@@ -6,10 +6,10 @@ This is more accurate than embeddings or BM25 alone, which score the two separat
 Backends, chosen by the RERANKER environment variable:
 - "cohere": Cohere Rerank API (needs COHERE_API_KEY)
 - "local":  a cross-encoder running on the CPU via the optional `fastembed` package
-- "llm":    the OpenAI chat model scores each chunk (needs OPENAI_API_KEY)
+- "llm":    the local Auditor model scores each chunk (see app/llm.py)
 - "none":   keep the hybrid-search order
 - "auto" (default): cohere if COHERE_API_KEY is set, else local if fastembed is
-  installed, else llm if OPENAI_API_KEY is set, else none
+  installed, else llm
 
 Any failure falls back to the original order, so reranking can never break a search.
 """
@@ -42,9 +42,7 @@ def choose_backend() -> str:
         return "cohere"
     if _fastembed_available():
         return "local"
-    if os.getenv("OPENAI_API_KEY"):
-        return "llm"
-    return "none"
+    return "llm"
 
 
 class Reranker:
@@ -92,12 +90,11 @@ class Reranker:
         return list(Reranker._local_model.rerank(query, texts))
 
     def _scores_llm(self, query: str, texts: list[str]) -> list[float]:
-        from openai import OpenAI
+        from app import llm
 
         passages = "\n\n".join(f"[{i}]\n{text[:LLM_CHUNK_CHARS]}" for i, text in enumerate(texts))
-        response = OpenAI().chat.completions.create(
-            model=os.getenv("OPENAI_RERANK_MODEL", os.getenv("OPENAI_MODEL", "gpt-4o-mini")),
-            messages=[
+        content = llm.chat_json(
+            [
                 {
                     "role": "system",
                     "content": (
@@ -115,11 +112,9 @@ class Reranker:
                     ),
                 },
             ],
-            temperature=0,
-            response_format={"type": "json_object"},
-            timeout=20.0,
+            model=os.getenv("LLM_RERANK_MODEL") or None,
         )
-        data = json.loads(response.choices[0].message.content)
+        data = json.loads(content)
         scores = [0.0] * len(texts)
         for item in data.get("scores", []):
             index = int(item.get("index", -1))

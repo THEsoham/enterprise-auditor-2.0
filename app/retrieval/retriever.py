@@ -37,7 +37,8 @@ MIN_CANDIDATES = 20
 
 # Contracts up to this size are given to the Auditor whole instead of searched
 # (about 4 characters per token). 0 turns whole-document mode off.
-DEFAULT_FULL_CONTEXT_MAX_TOKENS = 30000
+# Kept small enough to fit, with the instructions, in a local model's 12K-token context
+DEFAULT_FULL_CONTEXT_MAX_TOKENS = 6000
 
 # Defined terms: "Fees" means ...; "Services" shall have the meaning ...; (the "Effective Date")
 _QUOTE_OPEN = "\"\u201c"

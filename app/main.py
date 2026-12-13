@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app import llm
 from app.ingestion.docx_reader import docx_to_text, extract_docx_tables
 from app.ingestion.pdf_loader import ocr_available
 from app.pipeline.audit_pipeline import AuditPipeline, PIPELINE_VERSION
@@ -72,22 +73,18 @@ class DebateRequest(BaseModel):
 
 @app.get("/api/health")
 async def health_check():
+    # The model server is a separate program (Ollama); say whether it answers and has the models
+    model_server = await asyncio.to_thread(llm.server_status)
     return {
         "status": "online",
         "system": "Enterprise Auditor 2.0",
         "models": {
-            "auditor": f"OpenAI {os.getenv('OPENAI_MODEL', 'gpt-4o-mini')}",
-            "verifier": (
-                f"Gemini {os.getenv('GEMINI_MODEL', 'gemini-3.8-flash')} "
-                f"(fallbacks: {os.getenv('GEMINI_FALLBACK_MODELS', 'gemini-3.6-flash,gemini-3.5-flash-lite')}, "
-                f"then OpenAI {os.getenv('OPENAI_VERIFIER_MODEL', 'gpt-4o')})"
-                if os.getenv("GEMINI_API_KEY") and os.getenv("USE_GEMINI", "true").lower() == "true"
-                else f"OpenAI {os.getenv('OPENAI_VERIFIER_MODEL', 'gpt-4o')}"
-            ),
+            "auditor": f"local {llm.auditor_model()}",
+            "verifier": f"local {llm.verifier_model()}",
+            "embeddings": f"local {llm.embedding_model()}",
         },
-        # What answered last time, which differs from the configuration when the Gemini key fails
+        "model_server": {"url": llm.base_url(), **model_server},
         "last_verifier_used": LAST_VERIFIER_USED.get("model") or None,
-        "last_verifier_was_fallback": LAST_VERIFIER_USED.get("is_fallback", False),
     }
 
 
@@ -389,7 +386,7 @@ async def upload_document(file: UploadFile = File(...)):
 async def run_courtroom_debate(req: DebateRequest):
     """
     Run an interactive multi-turn AI Courtroom debate for a custom query.
-    OpenAI Auditor ↔ Gemini Skeptic ↔ Auditor Rebuttal.
+    Local Auditor model ↔ local Skeptic model ↔ Auditor Rebuttal.
     """
     query = req.query.strip()
     if not query:

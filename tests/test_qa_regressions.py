@@ -229,7 +229,6 @@ def test_references_find_bare_numbers_and_skip_decimals():
 def test_reference_reaches_the_exact_sub_clause_and_follows_the_chain(monkeypatch):
     from app.retrieval.retriever import Retriever
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
     chunks = _cross_reference_contract()
     retriever = Retriever()
     retriever.index_chunks(chunks)
