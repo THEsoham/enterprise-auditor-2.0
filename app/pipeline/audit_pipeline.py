@@ -1,4 +1,5 @@
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -13,6 +14,7 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
     except Exception:
         pass
 
+from app import diagnostics
 from app.ingestion.pdf_loader import load_pdf_with_notes
 from app.ingestion.table_extractor import TableExtractor
 from app.ingestion.table_text import inject_tables
@@ -168,34 +170,49 @@ class AuditPipeline:
 
         # 1. Ingestion
         print("[1/9] Ingesting PDF and mapping pages...")
-        pages, self.extraction_notes = load_pdf_with_notes(pdf_path)
+        with diagnostics.timed("ingest"):
+            pages, self.extraction_notes = load_pdf_with_notes(pdf_path)
 
         # 2. Tables, read before chunking so their rows reach the chunks intact
         self.indexed_tables = []
         if scan_tables:
             print("[2/9] Running Visual Scanner (tables)...")
-            self.indexed_tables = [t.model_dump() for t in self.table_extractor.extract_tables(pdf_path)]
-            rows = inject_tables(pages, self.indexed_tables)
+            with diagnostics.timed("tables"):
+                self.indexed_tables = [t.model_dump() for t in self.table_extractor.extract_tables(pdf_path)]
+                rows = inject_tables(pages, self.indexed_tables)
             if rows:
                 print(f"  -> {rows} table row(s) written into the text as Markdown rows")
 
         # 3. Chunking & Indexing
         print("[3/9] Creating section-aware semantic chunks...")
-        raw_chunks = [c.model_dump() for c in chunk_pages(pages)]
-        # Give each chunk a context line (document and parties) to be searched with it
-        add_context(raw_chunks, parties=self.audit_planner.extract_parties(raw_chunks))
+        with diagnostics.timed("chunking"):
+            raw_chunks = [c.model_dump() for c in chunk_pages(pages)]
+            # Give each chunk a context line (document and parties) to be searched with it
+            with diagnostics.purpose("contextualize"):
+                add_context(raw_chunks, parties=self.audit_planner.extract_parties(raw_chunks))
 
         print("[4/9] Populating Hybrid Retrieval (BM25 + Vector embeddings)...")
         # Upsert chunks into Chroma using fast batched embeddings
         # Embed each chunk with its section heading, which later pieces of a long section don't repeat
         chunk_texts = [search_text(c) for c in raw_chunks]
-        embeddings = self.retriever.embedding_service.embed_batch(chunk_texts)
-        self.retriever.vector_store.add_chunks(chunks=raw_chunks, embeddings=embeddings)
-        self.retriever.index_chunks(raw_chunks)
+        with diagnostics.timed("embed_and_index", chunks=len(raw_chunks)):
+            embeddings = self.retriever.embedding_service.embed_batch(chunk_texts)
+            self.retriever.vector_store.add_chunks(chunks=raw_chunks, embeddings=embeddings)
+            self.retriever.index_chunks(raw_chunks)
 
         return pages, raw_chunks
 
-    def audit(
+    def audit(self, pdf_path: str | Path, **kwargs) -> dict:
+        """Run the audit with a diagnostics trace (measurement only), saved in the report."""
+        diagnostics.start_trace()
+        diagnostics.record("run", **diagnostics.run_info(PIPELINE_VERSION))
+        try:
+            with diagnostics.timed("audit_total"):
+                return self._audit(pdf_path, **kwargs)
+        finally:
+            diagnostics.stop_trace()
+
+    def _audit(
         self,
         pdf_path: str | Path,
         custom_queries: Optional[list[str]] = None,
@@ -235,34 +252,39 @@ class AuditPipeline:
         # 4. Document Planning & Baseline Checks
         print("[5/9] Formulating Audit Plan & Party Extraction...")
         # What kind of document this is decides which checks and probes apply
-        profile = profile_contract(full_text)
+        with diagnostics.timed("planning"):
+            profile = profile_contract(full_text)
+            plan = self.audit_planner.create_plan(
+                raw_chunks, document_title=document_name, contract_type=profile.contract_type
+            )
         print(f"  -> Detected: {profile.contract_type_label}" + (" (unfilled template)" if profile.is_template else ""))
-        plan = self.audit_planner.create_plan(
-            raw_chunks, document_title=document_name, contract_type=profile.contract_type
-        )
         parties = plan.parties
 
         # A job document gets its key facts (pay, role, dates, eligibility) for the student
         key_facts: list[dict] = []
         if profile.contract_type in JOB_TYPES:
             print("  -> Extracting key facts for the candidate...")
-            key_facts = JobFactsExtractor(self.retriever).extract()
+            with diagnostics.timed("job_facts"), diagnostics.purpose("job_facts"):
+                key_facts = JobFactsExtractor(self.retriever).extract()
             company = company_name(key_facts)
             if company:
                 parties = {**parties, "provider": company}
 
         # Needs the parties, to tell whose signature block is whose
-        if source_format:
-            signature_status = self.signature_analyzer.not_assessed(source_format)
-        else:
-            signature_status = self.signature_analyzer.analyze(pdf_path, parties=parties)
+        with diagnostics.timed("signatures"):
+            if source_format:
+                signature_status = self.signature_analyzer.not_assessed(source_format)
+            else:
+                signature_status = self.signature_analyzer.analyze(pdf_path, parties=parties)
         signature_data = signature_status.model_dump()
 
         print("[6/9] Running Missing-Protection Baseline Scanner...")
-        missing_clauses = self.missing_clause_detector.detect(full_text, contract_type=profile.contract_type)
+        with diagnostics.timed("missing_clauses"):
+            missing_clauses = self.missing_clause_detector.detect(full_text, contract_type=profile.contract_type)
 
         print("[7/9] Extracting Obligations & Constructing Timeline Map...")
-        obligations_summary = self.obligation_extractor.extract(raw_chunks, parties=parties)
+        with diagnostics.timed("obligations"):
+            obligations_summary = self.obligation_extractor.extract(raw_chunks, parties=parties)
         obligations_data = obligations_summary.model_dump()
 
         # 5. Multi-Agent Courtroom Debate
@@ -297,6 +319,24 @@ class AuditPipeline:
             query_text = probe.query if isinstance(probe, AuditProbe) else probe.get("query", "")
             target_area = probe.target_area if isinstance(probe, AuditProbe) else probe.get("target_area", "")
             print(f"  -> Debating probe: {target_area or query_text[:50]}...")
+            probe_id = probe.probe_id if isinstance(probe, AuditProbe) else probe.get("probe_id", target_area)
+            diagnostics.set_probe(probe_id)
+            diagnostics.record("probe", target_area=target_area, query=query_text)
+            started = time.perf_counter()
+            outcome = _run_probe(probe, query_text, target_area)
+            # Measurement only: how the probe ended, and how long its whole debate took
+            kind = next((k for k in ("finding", "checked", "dropped") if outcome and k in outcome), "none")
+            diagnostics.record(
+                "probe_outcome",
+                outcome=kind,
+                detail=(outcome["checked"]["outcome"] if kind == "checked"
+                        else outcome["dropped"]["verdict"] if kind == "dropped"
+                        else (outcome["finding"].get("verdict") if kind == "finding" else None)),
+                seconds=round(time.perf_counter() - started, 3),
+            )
+            return outcome
+
+        def _run_probe(probe, query_text, target_area):
 
             try:
                 engine = DebateEngine(max_rounds=self.debate.max_rounds)
@@ -321,8 +361,12 @@ class AuditPipeline:
                 if not finding or not verification:
                     return None
 
+                skeptic_verdict = str(verification.get("verdict", "")).upper()
                 verification = keep_grounded_finding(finding, verification)
                 verdict = str(verification.get("verdict", "")).upper()
+                if verdict != skeptic_verdict:
+                    # Measurement only: the pipeline overrode the Skeptic (UNSUPPORTED -> AMBIGUOUS)
+                    diagnostics.record("verdict_softened", skeptic=skeptic_verdict, kept_as=verdict)
                 if verdict in {"REJECTED", "UNSUPPORTED", "UNVERIFIED"}:
                     print(f"  [DROPPED] '{target_area}': {verdict} ({verification.get('verifier_model', '')})")
                     return {
@@ -367,8 +411,9 @@ class AuditPipeline:
         # A local model server answers one request at a time well; more only queue up
         from app import llm
         max_workers = min(len(probes_to_run), llm.parallel_requests()) if probes_to_run else 1
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            probe_results = list(pool.map(_execute_single_probe, probes_to_run))
+        with diagnostics.timed("debate", probes=len(probes_to_run)):
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                probe_results = list(pool.map(_execute_single_probe, probes_to_run))
 
         for pr in probe_results:
             if pr and "dropped" in pr:
@@ -426,6 +471,11 @@ class AuditPipeline:
             checked_areas=checked_areas,
             pipeline_version=PIPELINE_VERSION,
         )
+
+        # Measurement only: what happened inside the audit, for qa/eval/run_eval.py
+        # The list is the live trace, so events recorded after this point (the total time) are
+        # included in the returned report; the JSON file written below has all but that one
+        report["diagnostics"] = {"events": diagnostics.live_events()}
 
         # Export report artifacts
         json_path = self.json_exporter.export(report)

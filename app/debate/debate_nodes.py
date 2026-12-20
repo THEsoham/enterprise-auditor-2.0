@@ -1,5 +1,7 @@
 import copy
 
+from app import diagnostics
+
 from app.auditing.auditor import Auditor
 from app.verification.verifier import Verifier
 from app.verification.grounding import ground_evidence
@@ -25,6 +27,9 @@ class DebateNodes:
         state["evidence"] = result.get("evidence", [])
         state["audit_status"] = result.get("status", "")
         state["audit_reasoning"] = result.get("reasoning", "")
+        # Measurement only: what the Auditor answered on first reading the evidence
+        diagnostics.record("auditor_answer", round=1, status=state["audit_status"],
+                           has_finding=bool(state["finding"]))
 
         return state
 
@@ -68,6 +73,7 @@ class DebateNodes:
                 verifier_model="grounding-check",
                 grounding=grounding_report,
             ).model_dump()
+            self._record_verdict(state)
 
             return state
 
@@ -78,8 +84,17 @@ class DebateNodes:
         verification["grounding"] = grounding_report
 
         state["verification"] = verification
+        self._record_verdict(state)
 
         return state
+
+    @staticmethod
+    def _record_verdict(state: dict) -> None:
+        """Measurement only: the Skeptic's (or the quote check's) verdict this round."""
+        verification = state.get("verification") or {}
+        diagnostics.record("skeptic_verdict", round=state.get("round_number", 1),
+                           verdict=str(verification.get("verdict", "")).upper(),
+                           checked_by=verification.get("verifier_model", ""))
 
     def rebuttal(self, state: dict) -> dict:
 
@@ -92,6 +107,9 @@ class DebateNodes:
 
         # None means the Auditor conceded the finding cannot be supported
         state["finding"] = revised_finding
+        diagnostics.record("auditor_answer", round=state.get("round_number", 1) + 1,
+                           status="revised" if revised_finding else self.auditor.generator.last_status,
+                           has_finding=bool(revised_finding))
 
         state["round_number"] = (
             state.get("round_number", 1) + 1

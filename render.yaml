@@ -11,11 +11,12 @@ services:
         value: 3.11.9
       - key: HOST
         value: 0.0.0.0
-      # Render has no GPU, so the AI runs on your own machine. Set this to the public HTTPS
-      # address of your model server (e.g. a Cloudflare Tunnel to Ollama), ending in /v1.
+      # Render has no GPU, so the AI runs on your own machine. On that machine run
+      # scripts/serve_models.ps1: it starts a key-checking gateway in front of Ollama and a
+      # Cloudflare tunnel, and prints the two values to paste here (the URL ends in /v1).
       - key: LLM_BASE_URL
         sync: false
-      # The key your tunnel or proxy checks before passing requests to Ollama
+      # MODEL_GATEWAY_KEY from that machine's .env (printed by serve_models.ps1)
       - key: LLM_API_KEY
         sync: false
       - key: LLM_MODEL

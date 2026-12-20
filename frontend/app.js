@@ -508,6 +508,61 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (_) {}
   }
 
+  // Uploads and debates answer at once with a job id (202); the work runs on the server and
+  // this polls until it is done, so no request outlives a proxy's ~100 s timeout.
+  const JOB_POLL_MS = 3000;
+  async function jobResult(res, { signal, onProgress } = {}) {
+    const errorOf = async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 524 || response.status === 504) {
+        return new Error("The connection to the server timed out. Please try again.");
+      }
+      return new Error(body.detail || `Server returned HTTP ${response.status}`);
+    };
+    if (!res.ok) throw await errorOf(res);
+    const first = await res.json();
+    if (res.status !== 202 || !first.job_id) return first;
+
+    // When the page gives up on this job (a new debate topic), ask the server to drop it if it is
+    // still queued, so it does not hold up uploads waiting behind it
+    const cancelOnServer = () => {
+      fetch(`/api/jobs/${encodeURIComponent(first.job_id)}`, { method: "DELETE" }).catch(() => {});
+    };
+    if (signal?.aborted) { cancelOnServer(); throw new DOMException("Aborted", "AbortError"); }
+    signal?.addEventListener("abort", cancelOnServer, { once: true });
+
+    let failures = 0;
+    try {
+      for (;;) {
+        await new Promise((resolve, reject) => {
+          const onAbort = () => { clearTimeout(t); reject(new DOMException("Aborted", "AbortError")); };
+          const t = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, JOB_POLL_MS);
+          signal?.addEventListener("abort", onAbort, { once: true });
+        });
+        let job;
+        try {
+          const poll = await fetch(`/api/jobs/${encodeURIComponent(first.job_id)}`, { signal });
+          if (poll.status === 404) throw await errorOf(poll);
+          if (!poll.ok) throw new Error(`HTTP ${poll.status}`);
+          job = await poll.json();
+          failures = 0;
+        } catch (err) {
+          if (err.name === "AbortError" || /unknown or expired/.test(err.message)) throw err;
+          // A dropped poll (network blip, tunnel hiccup) is retried; the job keeps running
+          if (++failures >= 10) throw new Error("Lost contact with the server while it was working. Please try again.");
+          continue;
+        }
+        if (job.status === "done") return job.result;
+        if (job.status === "error" || job.status === "cancelled") {
+          throw new Error(job.error || "The server could not finish this document.");
+        }
+        onProgress?.(job);
+      }
+    } finally {
+      signal?.removeEventListener("abort", cancelOnServer);
+    }
+  }
+
   function isNotContract(data) {
     return data?.contract_profile?.contract_type === "not_a_contract" || data?.health?.rating === "Not a Contract";
   }
@@ -1406,11 +1461,7 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ query: topic.query, max_rounds: rounds, document: auditData?.document_name || null }),
         signal,
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Server returned ${res.status}`);
-      }
-      result = await res.json();
+      result = await jobResult(res, { signal });
     } catch (err) {
       if (signal.aborted) return;
       const body = document.getElementById("arena-debate-body");
@@ -2899,20 +2950,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let sIdx = 0;
     let secondsElapsed = 0;
+    // The stages are a guide to the work, not live progress: the AI runs on a local machine and
+    // takes about 4 to 15 minutes. The server's job status says when another upload is ahead.
+    let queueAhead = 0;
     const timer = setInterval(() => {
       secondsElapsed++;
-      if (sIdx < stages.length) {
-        if (uploadStageText) {
-          uploadStageText.innerHTML = `<span>${stages[sIdx].text}</span> <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); float: right;">${secondsElapsed}s</span>`;
-        }
-        if (uploadStageBar) uploadStageBar.style.width = stages[sIdx].pct;
-        if (secondsElapsed % 3 === 0 && sIdx < stages.length - 1) {
-          sIdx++;
-        }
-      } else {
-        if (uploadStageText) {
-          uploadStageText.innerHTML = `<span>Finalizing adversarial consensus & redline suggestions...</span> <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); float: right;">${secondsElapsed}s</span>`;
-        }
+      const clock = `${Math.floor(secondsElapsed / 60)}:${String(secondsElapsed % 60).padStart(2, "0")}`;
+      const stageText = queueAhead > 0
+        ? `Waiting for ${queueAhead === 1 ? "another document" : `${queueAhead} other documents`} to finish first...`
+        : stages[sIdx].text;
+      if (uploadStageText) {
+        uploadStageText.innerHTML = `<span>${escapeHtml(stageText)}</span> <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); float: right;">${clock}</span>`
+          + `<div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">This usually takes 4–15 minutes. Keep this tab open.</div>`;
+      }
+      if (uploadStageBar) uploadStageBar.style.width = stages[sIdx].pct;
+      if (queueAhead === 0 && secondsElapsed % 45 === 0 && sIdx < stages.length - 1) {
+        sIdx++;
       }
     }, 1000);
 
@@ -2925,16 +2978,7 @@ document.addEventListener("DOMContentLoaded", () => {
         body: formData
       });
 
-      if (!res.ok) {
-        let errDetail = `Server returned HTTP ${res.status}`;
-        try {
-          const errJson = await res.json();
-          if (errJson.detail) errDetail = errJson.detail;
-        } catch (_) {}
-        throw new Error(errDetail);
-      }
-
-      const data = await res.json();
+      const data = await jobResult(res, { onProgress: (job) => { queueAhead = job.ahead || 0; } });
 
       if (data && data.report) {
         if (uploadStageBar) uploadStageBar.style.width = "100%";

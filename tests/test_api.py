@@ -1,5 +1,9 @@
+import asyncio
 import json
+import time
+from types import SimpleNamespace
 
+import httpx
 import pymupdf
 import pytest
 from fastapi.testclient import TestClient
@@ -34,20 +38,36 @@ def client(tmp_path, monkeypatch):
         (reports / f"{pdf_path.stem}_audit.json").write_text(json.dumps(report), encoding="utf-8")
         return {"report": report}
 
-    async def fake_index(pdf_path):
-        pass
-
     monkeypatch.setattr(main, "_run_pipeline", fake_pipeline)
-    monkeypatch.setattr(main, "_ensure_indexed", fake_index)
     # Tests behave the same whether or not Tesseract OCR is installed on this machine
     monkeypatch.setattr(main, "ocr_available", lambda: False)
 
     test_client = TestClient(main.app)
+    # Uploads and debates answer 202 with a job id; follow it to the result, as the page does
+    raw_post = test_client.post
+    test_client.raw_post = raw_post
+    test_client.post = lambda *args, **kwargs: _follow_job(test_client, raw_post(*args, **kwargs))
     test_client.audits = audits
     test_client.formats = formats
     test_client.tables_seen = tables_seen
     test_client.reports = reports
     return test_client
+
+
+def _follow_job(client, response, timeout=10.0):
+    """The job's final answer, shaped like the response the endpoint used to give directly."""
+    if response.status_code != 202:
+        return response
+    job_id = response.json()["job_id"]
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] == "done":
+            return SimpleNamespace(status_code=200, json=lambda job=job: job["result"])
+        if job["status"] == "error":
+            return SimpleNamespace(status_code=500, json=lambda job=job: {"detail": job["error"]})
+        time.sleep(0.02)
+    raise AssertionError(f"job {job_id} did not finish")
 
 
 def _pdf(text=None):
@@ -267,3 +287,71 @@ def test_debate_on_a_contract_no_longer_stored_says_so(client):
 def test_debate_document_name_cannot_leave_the_documents_folder(client):
     res = client.post("/api/debate", json={"query": "q", "document": "../../app/main.py"})
     assert res.status_code == 404
+
+
+def test_a_long_audit_answers_at_once_with_a_job_to_poll(client):
+    """A proxy closes requests after ~100 s, so the upload must not wait for the audit."""
+    response = client.raw_post("/api/upload", files={"file": ("contract.pdf", _pdf("A contract."), "application/pdf")})
+    assert response.status_code == 202
+    job_id = response.json()["job_id"]
+    result = _follow_job(client, response)
+    assert result.json()["report"]["display_name"] == "contract.pdf"
+    assert client.get(f"/api/jobs/{job_id}").json()["status"] == "done"
+
+
+def test_a_failed_audit_reports_its_error_through_the_job(client, monkeypatch):
+    async def broken(*args, **kwargs):
+        raise RuntimeError("model server is not running")
+
+    monkeypatch.setattr(main, "_run_pipeline", broken)
+    result = client.post("/api/upload", files={"file": ("contract.pdf", _pdf("Another contract."), "application/pdf")})
+    assert result.status_code == 500
+    assert "model server is not running" in result.json()["detail"]
+
+
+def test_an_unknown_job_is_404(client):
+    assert client.get("/api/jobs/does-not-exist").status_code == 404
+
+
+def test_a_saved_audit_returns_while_another_audit_is_running(client):
+    """A repeat upload must not wait for a running audit, or a proxy times it out (HTTP 524)."""
+    first = client.post("/api/upload", files={"file": ("again.txt", b"Repeat contract text.", "text/plain")})
+    assert first.status_code == 200
+
+    async def upload_with_the_lock_held():
+        async with main.AUDIT_LOCK:
+            transport = httpx.ASGITransport(app=main.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+                return await asyncio.wait_for(
+                    http.post("/api/upload", files={"file": ("again.txt", b"Repeat contract text.", "text/plain")}),
+                    timeout=5,
+                )
+
+    response = asyncio.run(upload_with_the_lock_held())
+    assert response.status_code == 200
+    assert response.json()["message"].startswith("Loaded the saved audit")
+
+
+def test_a_queued_debate_can_be_cancelled_so_it_does_not_hold_up_uploads(client):
+    """A debate the reader moved away from is dropped while it waits for the audit lock."""
+
+    async def cancel_while_queued():
+        async with main.AUDIT_LOCK:
+            transport = httpx.ASGITransport(app=main.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+                started = await http.post("/api/debate", json={"query": "Who may terminate?"})
+                assert started.status_code == 202
+                job_id = started.json()["job_id"]
+                await asyncio.sleep(0.05)  # let the job reach the lock and wait there
+                cancelled = await http.delete(f"/api/jobs/{job_id}")
+                await asyncio.sleep(0.05)
+                return cancelled.json(), (await http.get(f"/api/jobs/{job_id}")).json()
+
+    cancelled, job = asyncio.run(cancel_while_queued())
+    assert cancelled["cancelled"] is True
+    assert job["status"] == "cancelled"
+    assert not main.AUDIT_LOCK.locked()
+
+
+def test_cancelling_an_unknown_job_is_404(client):
+    assert client.delete("/api/jobs/does-not-exist").status_code == 404

@@ -3,7 +3,7 @@ import re
 
 from dotenv import load_dotenv
 
-from app import llm
+from app import diagnostics, llm
 from app.chunking.chunk_models import page_label
 from app.verification.verification_models import VerificationResult
 
@@ -40,35 +40,27 @@ def parse_json_object(content: str | None) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
-class Verifier:
-    """
-    Independent Skeptic: a local model (LLM_VERIFIER_MODEL) that is deliberately not the
-    Auditor's model. If it fails or replies with unreadable JSON, the finding is reported as
-    UNVERIFIED instead of being silently accepted.
-    """
+SYSTEM_PROMPT = (
+    "You are an adversarial legal contract verifier and skeptic. "
+    "Analyze the claim against the provided evidence and return raw JSON strictly matching the requested structure."
+)
 
-    def __init__(self, model: str | None = None):
-        self.model = model or llm.verifier_model()
 
-    def verify(
-        self,
-        finding: dict,
-        evidence: list[dict]
-    ) -> dict:
+def build_prompt(finding: dict, evidence: list[dict]) -> str:
+    """The Skeptic's user message (also used to build fine-tuning data)."""
+    evidence_text = "\n\n".join(
+        [
+            (
+                f"CHUNK ID: {item['chunk_id']}\n"
+                f"PAGE: {page_label(item['metadata'])}\n"
+                f"SECTION: {item['metadata'].get('section')}\n"
+                f"TEXT:\n{item['text']}"
+            )
+            for item in evidence
+        ]
+    )
 
-        evidence_text = "\n\n".join(
-            [
-                (
-                    f"CHUNK ID: {item['chunk_id']}\n"
-                    f"PAGE: {page_label(item['metadata'])}\n"
-                    f"SECTION: {item['metadata'].get('section')}\n"
-                    f"TEXT:\n{item['text']}"
-                )
-                for item in evidence
-            ]
-        )
-
-        prompt = f"""
+    return f"""
 You are the Skeptic in an enterprise contract auditing system.
 
 An Auditor has produced the following finding:
@@ -135,7 +127,27 @@ Return exactly this structure:
 }}
 """
 
-        content, used_model = self._local_verify(prompt)
+
+class Verifier:
+    """
+    Independent Skeptic: a local model (LLM_VERIFIER_MODEL) that is deliberately not the
+    Auditor's model. If it fails or replies with unreadable JSON, the finding is reported as
+    UNVERIFIED instead of being silently accepted.
+    """
+
+    def __init__(self, model: str | None = None):
+        self.model = model or llm.verifier_model()
+
+    def verify(
+        self,
+        finding: dict,
+        evidence: list[dict]
+    ) -> dict:
+
+        prompt = build_prompt(finding, evidence)
+
+        with diagnostics.purpose("skeptic"):
+            content, used_model = self._local_verify(prompt)
         if content is not None:
             LAST_VERIFIER_USED.update(model=used_model, is_fallback=False)
 
@@ -174,10 +186,7 @@ Return exactly this structure:
                 [
                     {
                         "role": "system",
-                        "content": (
-                            "You are an adversarial legal contract verifier and skeptic. "
-                            "Analyze the claim against the provided evidence and return raw JSON strictly matching the requested structure."
-                        ),
+                        "content": SYSTEM_PROMPT,
                     },
                     {"role": "user", "content": prompt},
                 ],

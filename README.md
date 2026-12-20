@@ -74,10 +74,16 @@ Render's free plan has no GPU and 512 MB of memory, so it cannot run the models.
 
 * **Simplest:** run the whole app on the machine that runs Ollama and expose it with a tunnel
   (e.g. Cloudflare Tunnel). No Render needed.
-* **Render + your machine:** deploy with `render.yaml` and set `LLM_BASE_URL` to the public
-  HTTPS address of a tunnel to Ollama (ending in `/v1`). Ollama itself has no login, so put
-  the tunnel behind an access check and set `LLM_API_KEY` to the key it expects. Audits fail
-  whenever that machine is off or asleep.
+* **Render + your laptop as the model server:** on the laptop, with Ollama running and
+  [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/serve_models.ps1
+  ```
+  It starts `scripts/model_gateway.py` in front of Ollama and a Cloudflare tunnel, and
+  prints `LLM_BASE_URL` and `LLM_API_KEY` to set on Render. Ollama has no login of its own;
+  the gateway checks the key and only passes the app's models and the chat and embedding
+  endpoints. The quick tunnel's address changes each time it starts, and audits fail
+  whenever the laptop is off or asleep.
 
 ---
 
@@ -132,6 +138,20 @@ Open your browser at:
   ```bash
   pytest
   ```
+
+* **Evaluate audit quality** on the labelled QA contracts (needs the models running):
+  ```bash
+  python qa/eval/run_eval.py --run --repeat 5 --label my-change   # 5 runs of each contract
+  python qa/eval/run_eval.py --retrieval                          # search ranks only, no LLM answers
+  python qa/eval/run_eval.py --run --repeat 5 --label after --compare my-change   # is the change real?
+  ```
+  Besides recall and precision it reports where the right clauses ranked in search and whether
+  the reranker moved them, why each missed risk was missed (never searched for, search missed it,
+  the Auditor said nothing, the Skeptic dropped it), time and tokens by stage and by model, the
+  spread over repeats, a permutation test for "is this difference real", and the git commit,
+  settings and model digests behind every result. See the docstring of `qa/eval/run_eval.py`.
+
+* **Fine-tune the local models:** see [training/README.md](training/README.md).
 
 * **Run Audit Pipeline via CLI:**
   ```bash

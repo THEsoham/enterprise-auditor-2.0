@@ -1,8 +1,10 @@
 import os
 import re
+import time
 
 from dotenv import load_dotenv
 
+from app import diagnostics
 from app.retrieval.bm25 import BM25Index
 from app.retrieval.reranker import Reranker
 from app.retrieval.embeddings import EmbeddingService
@@ -409,9 +411,13 @@ class Retriever:
         5. Neighbouring pieces, cross-referenced sections and definitions are added.
         """
         self._ensure_loaded()
+        started = time.perf_counter()
 
         whole = self.whole_document()
         if whole is not None:
+            # Measurement only: retrieval and reranking were skipped, the Auditor reads everything
+            diagnostics.record("retrieval", mode="whole_document", query=query, seconds=0.0,
+                               evidence=[diagnostics.chunk_ref(c) for c in whole])
             return whole
 
         queries = [query] + [q for q in (extra_queries or []) if q and q != query]
@@ -427,11 +433,34 @@ class Retriever:
                 if c["metadata"].get("section") in sections and c["chunk_id"] not in have
             ]
 
-        if len(candidates) > n_results:
-            candidates = self.reranker.rerank(query, candidates)
+        fused_order = [diagnostics.chunk_ref(c) for c in candidates] if diagnostics.active() else []
+        reranked = len(candidates) > n_results
+        if reranked:
+            with diagnostics.purpose("rerank"):
+                candidates = self.reranker.rerank(query, candidates)
 
         results = self._select(candidates, n_results=n_results, sections=sections)
-        return self.expand_context(results) if expand else results
+        evidence = self.expand_context(results) if expand else results
+        if diagnostics.active():
+            # Measurement only: each stage's ranked list, to score where the right clause landed
+            diagnostics.record(
+                "retrieval",
+                mode="search",
+                query=query,
+                # Includes the reranker, which may call a model
+                seconds=round(time.perf_counter() - started, 3),
+                n_results=n_results,
+                corpus_chunks=len(self.ordered_chunks),
+                reranker=self.reranker.backend if reranked else "skipped",
+                # The reranker keeps the original order when it fails; then no chunk has a score
+                reranker_failed=reranked and self.reranker.backend != "none"
+                and not any("rerank_score" in c for c in candidates),
+                fused=fused_order,
+                reranked=[diagnostics.chunk_ref(c) for c in candidates] if reranked else fused_order,
+                selected=[diagnostics.chunk_ref(c) for c in results],
+                evidence=[diagnostics.chunk_ref(c) for c in evidence],
+            )
+        return evidence
 
     @staticmethod
     def _select(candidates: list[dict], n_results: int, sections: list[str]) -> list[dict]:

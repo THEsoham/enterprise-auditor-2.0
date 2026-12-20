@@ -1,0 +1,787 @@
+{
+ "model": "contract-auditor",
+ "metrics": {
+  "chunk_ok": 0.857,
+  "json_ok": 1.0,
+  "quotes_verbatim": 0.982,
+  "severity_near": 0.893,
+  "severity_ok": 0.643,
+  "status_ok": 0.75,
+  "type_ok": 0.893,
+  "by_kind": {
+   "finding": 0.903,
+   "no_issue": 0.0,
+   "not_found": 0.4,
+   "revise_added_limit": 1.0,
+   "revise_off_topic": 1.0,
+   "revise_page": 1.0,
+   "revise_quotes": 1.0,
+   "revise_severity": 1.0,
+   "revise_swapped": 1.0
+  },
+  "avg_seconds": 9.2,
+  "examples": 80
+ },
+ "examples": [
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_severity",
+   "seconds": 19.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_severity",
+   "seconds": 7.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_added_limit",
+   "seconds": 9.0
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 6.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 11.1
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 0,
+   "severity_ok": 0,
+   "severity_near": 0,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "finding",
+   "seconds": 9.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "revise_off_topic",
+   "seconds": 15.5
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 8.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_page",
+   "seconds": 11.1
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 0,
+   "severity_ok": 0,
+   "severity_near": 0,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "finding",
+   "seconds": 10.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_off_topic",
+   "seconds": 11.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 9.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 9.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_off_topic",
+   "seconds": 10.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "kind": "not_found",
+   "seconds": 1.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 9.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "not_found",
+   "seconds": 10.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "finding",
+   "seconds": 1.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 11.0
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "finding",
+   "seconds": 12.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_off_topic",
+   "seconds": 8.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 0,
+   "severity_ok": 0,
+   "severity_near": 0,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 12.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 0,
+   "severity_ok": 0,
+   "severity_near": 0,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 11.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "finding",
+   "seconds": 12.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 8.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_added_limit",
+   "seconds": 10.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 7.0
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "not_found",
+   "seconds": 11.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 10.0
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 6.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 11.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_swapped",
+   "seconds": 9.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 10.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_severity",
+   "seconds": 10.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_swapped",
+   "seconds": 9.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "not_found",
+   "seconds": 10.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 9.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 8.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 0,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 9.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 0,
+   "severity_ok": 0,
+   "severity_near": 0,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_severity",
+   "seconds": 10.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "kind": "not_found",
+   "seconds": 1.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 9.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 11.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 9.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "not_found",
+   "seconds": 1.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 9.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 0,
+   "severity_ok": 0,
+   "severity_near": 0,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "finding",
+   "seconds": 11.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 14.1
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "finding",
+   "seconds": 10.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 8.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 10.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 8.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_page",
+   "seconds": 8.4
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_severity",
+   "seconds": 10.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "finding",
+   "seconds": 1.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_page",
+   "seconds": 9.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 0,
+   "kind": "revise_quotes",
+   "seconds": 9.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 10.0
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 7.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 11.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_quotes",
+   "seconds": 10.8
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 10.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 0,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 9.9
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 8.5
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "kind": "not_found",
+   "seconds": 1.5
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "not_found",
+   "seconds": 2.3
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "no_issue",
+   "seconds": 9.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "finding",
+   "seconds": 9.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_severity",
+   "seconds": 8.7
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "type_ok": 1,
+   "severity_ok": 1,
+   "severity_near": 1,
+   "quotes_verbatim": 1,
+   "chunk_ok": 1,
+   "kind": "revise_off_topic",
+   "seconds": 11.6
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "not_found",
+   "seconds": 1.2
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 0,
+   "kind": "finding",
+   "seconds": 2.0
+  },
+  {
+   "json_ok": 1,
+   "status_ok": 1,
+   "kind": "not_found",
+   "seconds": 1.5
+  }
+ ]
+}

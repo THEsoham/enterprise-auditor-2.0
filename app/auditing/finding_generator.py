@@ -1,6 +1,6 @@
 import json
 
-from app import llm
+from app import diagnostics, llm
 from app.chunking.chunk_models import page_label
 from app.verification.verifier import parse_json_object
 
@@ -218,24 +218,9 @@ def format_evidence(evidence: list[dict]) -> str:
     )
 
 
-class FindingGenerator:
-    def __init__(self, model: str | None = None):
-        self.model = model or llm.auditor_model()
-        # The model call, replaceable in tests
-        self.chat = llm.chat_json
-        # How the last call ended: "supported", "no_issue", "not_found", "unsupported" or "unreadable",
-        # with the Auditor's reason, so "nothing to report" is not mistaken for a lost finding
-        self.last_status = ""
-        self.last_reasoning = ""
-
-    def generate(
-        self,
-        query: str,
-        evidence: list[dict],
-    ) -> dict | None:
-        """Returns a finding, or None when there is nothing to report (see last_status)."""
-
-        prompt = f"""AUDIT QUESTION:
+def generate_prompt(query: str, evidence: list[dict]) -> str:
+    """The user message asking the Auditor one audit question (also used to build fine-tuning data)."""
+    return f"""AUDIT QUESTION:
 {query}
 
 CONTRACT EVIDENCE:
@@ -244,18 +229,10 @@ CONTRACT EVIDENCE:
 Answer the audit question from this evidence only. Return "supported" with one finding,
 or "no_issue" / "not_found" as described in your instructions."""
 
-        return self._complete(prompt=prompt)
 
-    def revise(
-        self,
-        query: str,
-        finding: dict,
-        verification: dict,
-        evidence: list[dict],
-    ) -> dict | None:
-        """Rebuttal round: rewrite the finding to address the Skeptic's objections."""
-
-        prompt = f"""A reviewer (the Skeptic) checked your previous finding. Re-evaluate it.
+def revise_prompt(query: str, finding: dict, verification: dict, evidence: list[dict]) -> str:
+    """The user message for a rebuttal round, after the Skeptic's review."""
+    return f"""A reviewer (the Skeptic) checked your previous finding. Re-evaluate it.
 
 AUDIT QUESTION:
 {query}
@@ -274,10 +251,48 @@ does not, and copy every quote exactly from the evidence (quotes that were not f
 were discarded). If the finding cannot be supported, or the terms turn out to be balanced,
 return "no_issue" or "not_found" instead."""
 
+
+class FindingGenerator:
+    def __init__(self, model: str | None = None):
+        self.model = model or llm.auditor_model()
+        # The model call, replaceable in tests
+        self.chat = llm.chat_json
+        # How the last call ended: "supported", "no_issue", "not_found", "unsupported" or "unreadable",
+        # with the Auditor's reason, so "nothing to report" is not mistaken for a lost finding
+        self.last_status = ""
+        self.last_reasoning = ""
+
+    def generate(
+        self,
+        query: str,
+        evidence: list[dict],
+    ) -> dict | None:
+        """Returns a finding, or None when there is nothing to report (see last_status)."""
+
+        prompt = generate_prompt(query, evidence)
+
+        return self._complete(prompt=prompt)
+
+    def revise(
+        self,
+        query: str,
+        finding: dict,
+        verification: dict,
+        evidence: list[dict],
+    ) -> dict | None:
+        """Rebuttal round: rewrite the finding to address the Skeptic's objections."""
+
+        prompt = revise_prompt(query, finding, verification, evidence)
+
         return self._complete(prompt=prompt)
 
     def _complete(self, prompt: str) -> dict | None:
-        content = self.chat(
+        with diagnostics.purpose("auditor"):
+            content = self._chat(prompt)
+        return self._parse(content)
+
+    def _chat(self, prompt: str):
+        return self.chat(
             [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
@@ -285,6 +300,7 @@ return "no_issue" or "not_found" instead."""
             model=self.model,
         )
 
+    def _parse(self, content) -> dict | None:
         finding = parse_json_object(content)
 
         # An unreadable reply or a "nothing to report" answer is not a finding;

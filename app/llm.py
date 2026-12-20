@@ -15,8 +15,11 @@ Settings (environment variables):
 """
 
 import os
+import time
 
-from openai import OpenAI
+from openai import BadRequestError, OpenAI
+
+from app import diagnostics
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 
@@ -54,18 +57,50 @@ def client() -> OpenAI:
     )
 
 
+# Models whose server cannot run JSON mode. llama.cpp builds a grammar from the model's
+# vocabulary to force valid JSON, and for some imported GGUF files (the fine-tuned Phi-3.5
+# Skeptic) that fails with "Failed to initialize samplers". Those models are asked without
+# JSON mode: the prompts ask for JSON, and replies are parsed leniently.
+_NO_JSON_MODE: set[str] = set()
+
+
 def chat_json(messages: list[dict], model: str | None = None) -> str | None:
     """One chat call that asks for a JSON object; returns the reply text."""
-    response = client().chat.completions.create(
-        model=model or auditor_model(),
+    name = model or auditor_model()
+    request = dict(
+        model=name,
         messages=messages,
         temperature=0,
-        response_format={"type": "json_object"},
         # Thinking models (Qwen 3.x) otherwise spend thousands of tokens before answering
         # and can run out of room for the JSON; models without thinking ignore this
         reasoning_effort="none",
     )
+    start = time.perf_counter()
+    response = None
+    if name not in _NO_JSON_MODE:
+        try:
+            response = client().chat.completions.create(**request, response_format={"type": "json_object"})
+        except BadRequestError as error:
+            if "sampler" not in str(error).lower() and "grammar" not in str(error).lower():
+                raise
+            _NO_JSON_MODE.add(name)
+    if response is None:
+        response = client().chat.completions.create(**request)
+    _record_call(name, start, response)
     return response.choices[0].message.content
+
+
+def _record_call(model: str, start: float, response) -> None:
+    """Measurement only: who called which model, how long it took and how many tokens it used."""
+    usage = getattr(response, "usage", None)
+    diagnostics.record(
+        "llm_call",
+        model=model,
+        purpose=diagnostics.current_purpose(),
+        seconds=round(time.perf_counter() - start, 3),
+        prompt_tokens=getattr(usage, "prompt_tokens", None),
+        completion_tokens=getattr(usage, "completion_tokens", None),
+    )
 
 
 def server_status() -> dict:
