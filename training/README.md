@@ -102,7 +102,57 @@ Results go to `training/results/<role>-<model>.json`. The loss curve of each run
 
 ## Results
 
-TODO
+All scores are on held-out examples from the 16 `holdout` scenarios (never trained on), at
+temperature 0, through Ollama. Result files are in `training/results/`.
+
+### Auditor (80 examples)
+
+| Model | Right status | Severity exact | Quotes verbatim | "No issue" cases right |
+|---|---|---|---|---|
+| Qwen3-4B-Instruct-2507, base | 51 % | 43 % | 89 % | 9 % |
+| qwen3.5:4b, base (the app's model before fine-tuning) | 75 % | 64 % | 98 % | 0 % |
+| **Qwen3-4B, fine-tuned (`contract-auditor-ft`)** | **85 %** | 67 % | 98 % | 64 % |
+
+The fine-tune is a clear gain, mostly from learning when *not* to raise a finding.
+
+### Skeptic
+
+"Flaws waved through" is the failure that matters most: a wrong finding marked ACCEPTED reaches
+the report unchallenged. A correct finding questioned only costs a revision round.
+
+First test set (100 examples, verdict-first answers):
+
+| Model | Right verdict | Flaws waved through | Correct findings rejected |
+|---|---|---|---|
+| qwen2.5:3b, base (the app's current Skeptic) | 38 % | 9 % | 19 % |
+| Qwen2.5-3B, fine-tuned | 64 % | 17 % | 13 % |
+| Phi-3.5-mini, fine-tuned v1 | 46 % | 0 % | 37 % (every correct finding) |
+
+Phi v1 learned to object to everything: for a correct finding it invented a wrong page, chunk or
+heading. The unmerged adapter in PyTorch did the same, so this was training, not conversion.
+
+v2 changed the data (`build_dataset.py`): 45 % correct findings instead of 35 %, and a `checks`
+object written *before* the verdict (cited vs. found location, then on-topic, parties, added
+limit, severity, contradiction). Second test set (100 examples, with checks):
+
+| Model | Right verdict | Flaws waved through | Correct findings rejected |
+|---|---|---|---|
+| Phi-3.5 v2, bf16 merge, Q4_K_M | 37 % | 33 % | 14 % |
+| Phi-3.5 v2, f16 merge, Q4_K_M (first 50) | 54 % | 42 % | 0 % |
+| Phi-3.5 v2, f16 merge, Q6_K (first 50) | 52 % | 44 % | 2 % |
+
+v2 fixed the over-rejection but swung too far the other way: it catches wrong pages about half the
+time, and rarely catches swapped parties, added limits, wrong severity or off-topic quotes. **It is
+not used**: the app keeps its base Skeptic until a fine-tune beats 9 % flaws waved through.
+
+What the v2 runs showed about the conversion:
+- The LoRA change is only 0.2-0.5 % of a weight's size. Merging into bf16 (the base's own type)
+  rounded away about half of it; `merge_lora.py` now writes f16, which keeps about 93 %. That
+  raised correct findings accepted on the first 50 from 18/21 to 21/21.
+- Q6_K scored the same as Q4_K_M and is 60 % slower, so quantization is not the bottleneck.
+  `QUANT=Q6_K bash training/run_training.sh ...` selects another type.
+- `ollama show` displays `TEMPLATE {{ .Prompt }}` for an imported GGUF, but Ollama 0.40 uses the
+  chat template stored in the file: adding explicit templates changed no score.
 
 ## torch.compile
 

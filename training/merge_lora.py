@@ -51,8 +51,13 @@ def main():
                 weight = f.get_tensor(key)
                 if key in pairs:
                     a, b = pairs[key]["lora_A"].float(), pairs[key]["lora_B"].float()
-                    weight = (weight.float() + scale * (b @ a)).to(weight.dtype)
+                    weight = weight.float() + scale * (b @ a)
                     merged += 1
+                # f16, not the base's bf16: the LoRA change is only 0.2-0.5 % of a weight's size,
+                # and bf16 (8-bit mantissa) rounds away about half of it; f16 (10-bit) keeps ~93 %.
+                # The GGUF is converted to f16 next anyway. Phi-3.5 and Qwen weights fit f16's range.
+                if weight.is_floating_point():
+                    weight = weight.to(torch.float16)
                 tensors[key] = weight
         save_file(tensors, str(out / shard.name), metadata=metadata or {"format": "pt"})
         print(f"  {shard.name}: {len(tensors)} tensors", flush=True)

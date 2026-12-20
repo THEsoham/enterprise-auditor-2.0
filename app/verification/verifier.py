@@ -109,10 +109,23 @@ AMBIGUOUS    - the evidence could be read either way
 REJECTED     - the evidence contradicts the claim
 UNSUPPORTED  - the evidence does not address the claim
 
+Fill in "checks" first, then decide the verdict from them: "cited" is where the finding
+says each quote is, "found" is where it really is in the evidence above.
+
 Return exactly this structure:
 
 {{
     "status": "verified",
+    "checks": {{
+        "cited": "chunk-XXXX page 1",
+        "found": "chunk-XXXX page 1",
+        "location_ok": true,
+        "on_topic": true,
+        "parties_ok": true,
+        "no_added_limit": true,
+        "severity_ok": true,
+        "claim_matches_text": true
+    }},
     "verdict": "ACCEPTED",
     "reasoning": "explanation",
     "supporting_evidence": [

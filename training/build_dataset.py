@@ -293,9 +293,34 @@ def swap_roles(text: str, p: str, c: str) -> str:
     return text.replace("\x00", c)
 
 
-def verification(verdict: str, reasoning: str, support: list[dict], contradictions: list[str], confidence: float) -> dict:
+def locate(quote: str, chunks: list[dict]) -> str:
+    """Where a quote really is: "chunk-0060 page 7", or "not found"."""
+    flat = " ".join(quote.split())
+    for chunk in chunks:
+        if flat in " ".join(chunk["text"].split()):
+            return f"{chunk['chunk_id']} page {page_of(chunk)}"
+    return "not found"
+
+
+def checks(finding: dict, ex: dict, **failed: bool) -> dict:
+    """The comparisons the Skeptic writes down BEFORE its verdict. The first Phi-3.5 Skeptic,
+    trained to give the verdict first, decided and then made up a reason (a wrong page for a
+    correct finding). Spelling out the cited and the real location makes the verdict follow
+    from a comparison the model has already written."""
+    evidence = finding.get("evidence") or []
+    cited = "; ".join(f"{e['chunk_id']} page {e['page']}" for e in evidence)
+    found = "; ".join(locate(e["quote"], ex["evidence"]) for e in evidence)
+    result = {"cited": cited, "found": found, "location_ok": cited == found}
+    for key in ("on_topic", "parties_ok", "no_added_limit", "severity_ok", "claim_matches_text"):
+        result[key] = not failed.get(key, False)
+    return result
+
+
+def verification(verdict: str, reasoning: str, support: list[dict], contradictions: list[str], confidence: float,
+                 checked: dict | None = None) -> dict:
     return {
         "status": "verified",
+        **({"checks": checked} if checked is not None else {}),
         "verdict": verdict,
         "reasoning": reasoning,
         "supporting_evidence": [{"chunk_id": e["chunk_id"], "page": e["page"], "quote": e["quote"]} for e in support],
@@ -319,7 +344,7 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
         f"The parties are named correctly, and {finding['severity']} severity is proportionate for this "
         f"{finding['finding_type']}."
     )
-    variants.append(("accepted", finding, verification("ACCEPTED", reasoning, finding["evidence"], [], rng.choice([0.85, 0.9, 0.95]))))
+    variants.append(("accepted", finding, verification("ACCEPTED", reasoning, finding["evidence"], [], rng.choice([0.85, 0.9, 0.95]), checks(finding, ex))))
 
     # Reversed parties
     swapped = swap_roles(finding["claim"], p, c)
@@ -331,7 +356,7 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
             f"The quotes are real, but the claim reverses the parties. The text says \"{finding['evidence'][0]['quote']}\" "
             f"The claim should read: {finding['claim']}"
         )
-        variants.append(("swapped", bad, verification("CORRECTED", reasoning, finding["evidence"], [swapped], 0.9)))
+        variants.append(("swapped", bad, verification("CORRECTED", reasoning, finding["evidence"], [swapped], 0.9, checks(bad, ex, parties_ok=True))))
 
     # Invented limit ("sole remedy", "cannot")
     if not SOLE_WORDS.search(quotes_text):
@@ -347,7 +372,7 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
             "The claim adds a limit the contract does not state: none of the quoted text contains "
             f"\"sole\", \"exclusive\", \"cannot\" or words with that meaning. Remove the added sentence.{tail}"
         )
-        variants.append(("added_limit", bad, verification("CORRECTED", reasoning, finding["evidence"], [added], 0.85)))
+        variants.append(("added_limit", bad, verification("CORRECTED", reasoning, finding["evidence"], [added], 0.85, checks(bad, ex, no_added_limit=True))))
 
     # Wrong severity
     bad = copy.deepcopy(finding)
@@ -375,7 +400,7 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
             f"The claim is supported, but low severity understates a significant one-sided term {c} should negotiate "
             "before signing. High severity fits the text."
         )
-    variants.append(("severity", bad, verification("CORRECTED", reasoning, finding["evidence"], [], 0.85)))
+    variants.append(("severity", bad, verification("CORRECTED", reasoning, finding["evidence"], [], 0.85, checks(bad, ex, severity_ok=True))))
 
     # Wrong page
     first = finding["evidence"][0]
@@ -387,7 +412,7 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
             f"The claim is supported, but the first quote is in {first['chunk_id']} on page {first['page']}, not page "
             f"{wrong}. Correct the page number."
         )
-        variants.append(("page", bad, verification("CORRECTED", reasoning, finding["evidence"], [], 0.9)))
+        variants.append(("page", bad, verification("CORRECTED", reasoning, finding["evidence"], [], 0.9, checks(bad, ex))))
 
     # Real quote from a clause on another topic
     if ex["distractors"]:
@@ -401,7 +426,7 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
             f"{sec['topic']}, not {topic}. It does not support the claim that {lower_first(finding['claim'])}"
         )
         variants.append(("off_topic", bad, verification(
-            "UNSUPPORTED", reasoning, [], [f"The quote is about {sec['topic']}, not {topic}."], 0.9)))
+            "UNSUPPORTED", reasoning, [], [f"The quote is about {sec['topic']}, not {topic}."], 0.9, checks(bad, ex, on_topic=True))))
 
     # A claim the text contradicts
     if scn.get("false_claim"):
@@ -417,7 +442,8 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
         else:
             reasoning = f"The evidence contradicts the claim. {why}"
             verdict = "REJECTED"
-        variants.append(("contradicted", bad, verification(verdict, reasoning, finding["evidence"], [false_claim], 0.9)))
+        failed = {"no_added_limit": True} if verdict == "CORRECTED" else {"claim_matches_text": True}
+        variants.append(("contradicted", bad, verification(verdict, reasoning, finding["evidence"], [false_claim], 0.9, checks(bad, ex, **failed))))
     return variants
 
 
@@ -445,6 +471,8 @@ def chat(system: str, user: str, answer: dict) -> list[dict]:
 
 def stored_review(review: dict, finding: dict) -> dict:
     """The review as the rebuttal round receives it (VerificationResult.model_dump())."""
+    # The app passes on the parsed review, which has no "checks"
+    review = {k: v for k, v in review.items() if k != "checks"}
     return {**review, "verifier_model": "local:contract-skeptic",
             "grounding": {"grounded_quotes": len(finding.get("evidence") or []), "ungrounded_quotes": []}}
 
@@ -510,8 +538,9 @@ def build(split: str, n_generator: int, n_skeptic: int, seed: int) -> tuple[list
         if not ex:
             continue
         variants = skeptic_variants(ex, rng)
-        # About a third of reviews are of correct findings, so the Skeptic does not learn to always object
-        kind, finding, review = variants[0] if rng.random() < 0.35 else rng.choice(variants[1:] or variants)
+        # Almost half the reviews are of correct findings, so the Skeptic does not learn to always
+        # object (at a third, the first Phi-3.5 Skeptic rejected every correct finding)
+        kind, finding, review = variants[0] if rng.random() < 0.45 else rng.choice(variants[1:] or variants)
         skeptic.append({"kind": kind, "messages": chat(SKEPTIC_SYSTEM, build_prompt(finding, ex["evidence"]), review),
                         "expected": review})
     return generator, skeptic

@@ -12,7 +12,7 @@
 # llama-quantize built). For each model it:
 #   1. trains a LoRA adapter (train_lora.py)            -> models/<name>-lora/ (kept in git)
 #   2. merges it into the base weights (merge_lora.py)  (Ollama no longer loads LoRA adapters)
-#   3. converts to GGUF and quantizes to Q4_K_M         -> training/models/<name>.gguf
+#   3. converts to GGUF and quantizes (QUANT, default Q4_K_M) -> training/models/<name>.gguf
 # Then, on Windows, `python scripts/setup_local_models.py` loads the GGUF files into Ollama.
 # Disk: about 16 GB free is needed while a model is merged and converted. In WSL the virtual
 # disk grows but never shrinks on its own, so delete what you no longer need inside it.
@@ -51,7 +51,7 @@ save_file({k: v.to(torch.bfloat16) for k, v in load_file(sys.argv[1]).items()}, 
     rm -rf "$WORK/merged/$name"
     # A llama-quantize built with zig can crash while freeing memory after it has finished
     # writing; accept the file only if the log shows the quantization completed
-    "$WORK/llama.cpp/build/bin/llama-quantize" "$WORK/$name-f16.gguf" "$REPO/training/models/$name.gguf" Q4_K_M \
+    "$WORK/llama.cpp/build/bin/llama-quantize" "$WORK/$name-f16.gguf" "$REPO/training/models/$name.gguf" "${QUANT:-Q4_K_M}" \
         > "$WORK/quantize-$name.log" 2>&1 || grep -q "quant size" "$WORK/quantize-$name.log"
     rm -f "$WORK/$name-f16.gguf"
     ls -la "$REPO/training/models/$name.gguf"
