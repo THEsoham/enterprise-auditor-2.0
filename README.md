@@ -98,8 +98,8 @@ Render's free plan has no GPU and 512 MB of memory, so it cannot run the models.
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/<your-username>/enterprise-auditor.git
-cd enterprise-auditor
+git clone https://github.com/THEsoham/enterprise-auditor-2.0.git
+cd enterprise-auditor-2.0
 ```
 
 ### 2. Set Up Virtual Environment
@@ -191,7 +191,7 @@ enterprise-auditor/
 ├── demo/                   # Demo contract for live presentations
 ├── docs/                   # How the pipeline works, step by step; learning guide
 ├── frontend/               # Single-page web dashboard (HTML, CSS, JS)
-├── models/                 # LoRA adapters of the fine-tuned Auditor and Skeptics
+├── models/                 # LoRA adapters of the fine-tuned Auditor and Skeptic
 ├── qa/                     # Contracts with known answers (one built to break the pipeline) and scoring
 ├── scripts/                # CLI audit, local model setup, model gateway, public tunnel
 ├── tests/                  # Pytest automated test suite

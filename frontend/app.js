@@ -51,18 +51,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // Navigation & Screens
   const navItems = document.querySelectorAll(".workspace-tab-btn, .nav-item");
   const screens = document.querySelectorAll(".screen");
-  const subtabBtns = document.querySelectorAll(".subtab-btn");
-  const btnSidebarHome = document.getElementById("btn-sidebar-home");
-  const btnStatusDrawer = document.getElementById("btn-status-drawer");
 
   // Contract Banner Elements
   const bannerContractTitle = document.getElementById("banner-contract-title");
   const bannerPartiesSubtitle = document.getElementById("banner-parties-subtitle");
   const bannerPages = document.getElementById("banner-pages");
   const bannerDate = document.getElementById("banner-date");
-  const bannerDuration = document.getElementById("banner-duration");
   const btnBannerViewOriginal = document.getElementById("btn-banner-view-original");
-  const btnBannerMore = document.getElementById("btn-banner-more");
 
   // Overview KPI Elements
   const kpiScoreNumber = document.getElementById("kpi-score-number");
@@ -78,14 +73,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const intelStatEntities = document.getElementById("intel-stat-entities");
   const intelStatClauses = document.getElementById("intel-stat-clauses");
   const linkHowCalculated = document.getElementById("link-how-calculated");
-  const linkViewAnalysisEngine = document.getElementById("link-view-analysis-engine");
   const linkSeeAllFindings = document.getElementById("link-see-all-findings");
-  const linkSeeTimeline = document.getElementById("link-see-timeline");
 
   // Document Preview Mini Controls
-  const btnPreviewPrev = document.getElementById("btn-preview-prev");
-  const btnPreviewNext = document.getElementById("btn-preview-next");
-  const previewPageCounter = document.getElementById("preview-page-counter");
   const miniPageHeader = document.getElementById("mini-page-header");
 
   // Overview Bottom Grid
@@ -95,8 +85,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Nav badges
   const navCountRisks = document.getElementById("nav-count-risks");
-  const navCountMissing = document.getElementById("nav-count-missing");
-  const navCountDates = document.getElementById("nav-count-dates");
 
   // Findings View Elements
   const findingsFullStack = document.getElementById("findings-full-stack");
@@ -128,11 +116,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Timeline Elements
   const timelineFullTree = document.getElementById("timeline-full-tree");
-  const timelinePartyBtns = document.querySelectorAll(".filter-pill-btn[data-party]");
 
   // Scanner Elements
-  const scannerSigStatus = document.getElementById("scanner-sig-status");
-  const scannerSigSubnotes = document.getElementById("scanner-sig-subnotes");
   const scannerTableTabs = document.getElementById("scanner-table-tabs");
   const scannerTableRender = document.getElementById("scanner-table-render");
 
@@ -144,17 +129,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnGraphZoomOut = document.getElementById("btn-graph-zoom-out");
   const btnGraphFit = document.getElementById("btn-graph-fit");
   const graphNodeInspector = document.getElementById("graph-node-inspector");
-  const inspectorNodeType = document.getElementById("inspector-node-type");
-  const inspectorNodeTitle = document.getElementById("inspector-node-title");
-  const inspectorNodeDesc = document.getElementById("inspector-node-desc");
-  const inspectorNodeRelations = document.getElementById("inspector-node-relations");
-  const btnInspectorAction = document.getElementById("btn-inspector-action");
   const btnCloseInspector = document.getElementById("btn-close-inspector");
-  const graphStatsLabel = document.getElementById("graph-stats-label");
   const graphChipFilterBtns = document.querySelectorAll(".graph-chip-btn[data-graph-filter]");
 
   // Pipeline Engine Elements
-  const pipeValChunks = document.getElementById("pipe-val-chunks");
 
   // Executive Report Elements
   const executiveMemoRendered = document.getElementById("executive-memo-rendered");
@@ -164,7 +142,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // Global Header Actions
   const btnHeaderNewAudit = document.getElementById("btn-header-new-audit");
   const globalSearchInput = document.getElementById("global-search-input");
-  const btnTopbarHelp = document.getElementById("btn-topbar-help");
 
   // Modals & Dialogs
   const modalEvidenceTrace = document.getElementById("modal-evidence-trace");
@@ -203,9 +180,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const heroDirectFileInput = document.getElementById("hero-direct-file-input");
 
   // Asymmetry Modal
-  const modalAsymmetry = document.getElementById("modal-asymmetry");
-  const btnCloseAsymModal = document.getElementById("btn-close-asym-modal");
-  const modalAsymBody = document.getElementById("modal-asym-body");
 
   // Missing Clause Modal
   const modalMissingClause = document.getElementById("modal-missing-clause");
@@ -251,10 +225,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const screenId = tab.getAttribute("data-screen");
       switchScreen(screenId, tab.id);
     });
-  });
-
-  btnSidebarHome?.addEventListener("click", () => {
-    switchScreen("screen-overview", "tab-overview");
   });
 
   linkSeeAllFindings?.addEventListener("click", () => {
@@ -489,7 +459,6 @@ document.addEventListener("DOMContentLoaded", () => {
     try { renderCourtroomArena(data.findings); } catch (e) { console.warn("renderCourtroomArena warning:", e); }
     try { renderTimeline(data.obligations); } catch (e) { console.warn("renderTimeline warning:", e); }
     try { renderScanner(data.signature_status || data.signatures, data.tables); } catch (e) { console.warn("renderScanner warning:", e); }
-    try { renderPipelineStats(data); } catch (e) { console.warn("renderPipelineStats warning:", e); }
     try { renderExecutiveReport(data); } catch (e) { console.warn("renderExecutiveReport warning:", e); }
     try { renderNotContractState(data); } catch (e) { console.warn("renderNotContractState warning:", e); }
     try { renderKeyFacts(data); } catch (e) { console.warn("renderKeyFacts warning:", e); }
@@ -498,13 +467,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const dbCount = data.health?.deal_breakers_count || (data.health?.deal_breakers || []).length || 0;
       const woCount = data.health?.watch_out_count || (data.health?.watch_out || []).length || 0;
-      const msCount = data.health?.missing_protections_count || (data.missing_clauses || []).length || 0;
-      const dateCount = (data.obligations?.timeline_items || []).length || 0;
-
       const prCount = data.health?.protections_count || (data.health?.protections || []).length || 0;
       if (navCountRisks) navCountRisks.textContent = dbCount + woCount + prCount;
-      if (navCountMissing) navCountMissing.textContent = msCount;
-      if (navCountDates) navCountDates.textContent = dateCount;
     } catch (_) {}
   }
 
@@ -565,11 +529,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function isNotContract(data) {
     return data?.contract_profile?.contract_type === "not_a_contract" || data?.health?.rating === "Not a Contract";
-  }
-
-  const JOB_TYPES = new Set(["job_offer", "job_description"]);
-  function isJobDocument(data) {
-    return JOB_TYPES.has(data?.contract_profile?.contract_type);
   }
 
   // Offer letters and job descriptions: pay, role, dates and eligibility, each backed by a quote
@@ -1117,7 +1076,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderContractPage(pageNum) {
     if (!docVerbatimContent) return;
     if (docviewPageTitle) docviewPageTitle.textContent = `${pageWord()} ${pageNum} of ${totalDocPages}`;
-    if (previewPageCounter) previewPageCounter.textContent = `${pageWord()} ${pageNum} of ${totalDocPages}`;
 
     const pages = auditData?.pages || [];
     const targetPage = pages.find((p) => p.page_number === pageNum) || pages[pageNum - 1];
@@ -1173,20 +1131,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   btnDocviewNext?.addEventListener("click", () => {
-    if (currentDocPage < totalDocPages) {
-      currentDocPage++;
-      renderContractPage(currentDocPage);
-    }
-  });
-
-  btnPreviewPrev?.addEventListener("click", () => {
-    if (currentDocPage > 1) {
-      currentDocPage--;
-      renderContractPage(currentDocPage);
-    }
-  });
-
-  btnPreviewNext?.addEventListener("click", () => {
     if (currentDocPage < totalDocPages) {
       currentDocPage++;
       renderContractPage(currentDocPage);
@@ -1789,10 +1733,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (auditData?.parties) {
         if (sigModalProvName) sigModalProvName.textContent = auditData.parties.provider || "—";
         if (sigModalCustName) sigModalCustName.textContent = auditData.parties.customer || "—";
-      }
-      if (scannerSigStatus) {
-        scannerSigStatus.textContent = label.toUpperCase();
-        scannerSigStatus.className = `pill-severity ${isExecuted ? "pill-critical" : "pill-high"}`;
       }
     }
 
@@ -2556,14 +2496,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 13. Pipeline Stats
-  function renderPipelineStats(data) {
-    if (pipeValChunks) {
-      const count = data.num_sections || (data.findings ? data.findings.length : 0);
-      pipeValChunks.textContent = `${count} Chunks`;
-    }
-  }
-
   // 14. Executive Report Render
   function renderExecutiveReport(data) {
     if (!executiveMemoRendered) return;
@@ -3002,48 +2934,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Asymmetry Modal (Unilateral Terms Matrix)
-  function openAsymmetryModal() {
-    if (!modalAsymmetry || !modalAsymBody || !auditData) return;
-    modalAsymBody.innerHTML = "";
-
-    const items = auditData.clause_balance || [];
-    if (items.length === 0) {
-      modalAsymBody.innerHTML = `<div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13.5px;">No unilateral terms flagged in this agreement. Terms appear balanced.</div>`;
-      modalAsymmetry.showModal();
-      return;
-    }
-
-    items.forEach((b) => {
-      const div = document.createElement("div");
-      div.style.cssText = "margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-light);";
-      div.innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <h4 style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(b.title)}</h4>
-          <span class="clause-ref-code">${b.page && pagesAreReal() ? `Page ${b.page}` : "Clause Matrix"}</span>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-          <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-sm); padding: 10px;">
-            <strong style="color: #991B1B; font-size: 11px; text-transform: uppercase;">Provider Terms:</strong>
-            <p style="font-size: 12.5px; color: #7F1D1D; margin-top: 3px;">${escapeHtml(b.provider_terms)}</p>
-          </div>
-          <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: var(--radius-sm); padding: 10px;">
-            <strong style="color: #1D4ED8; font-size: 11px; text-transform: uppercase;">Your Terms:</strong>
-            <p style="font-size: 12.5px; color: #1E3A8A; margin-top: 3px;">${escapeHtml(b.customer_terms)}</p>
-          </div>
-        </div>
-        <div style="font-size: 12.5px; color: var(--text-secondary); background: #F8FAFC; padding: 8px 12px; border-radius: 4px;">
-          <strong>Why Unfair:</strong> ${escapeHtml(b.asymmetry_summary)}
-        </div>
-      `;
-      modalAsymBody.appendChild(div);
-    });
-
-    modalAsymmetry.showModal();
-  }
-
-  btnCloseAsymModal?.addEventListener("click", () => modalAsymmetry?.close());
-
   // Missing Clause Inserter Modal
   function openMissingClauseModal(item) {
     if (!modalMissingClause) return;
@@ -3061,7 +2951,7 @@ document.addEventListener("DOMContentLoaded", () => {
   btnCloseMissingClause?.addEventListener("click", () => modalMissingClause?.close());
 
   // Close dialogs on backdrop click
-  [modalEvidenceTrace, modalQuickSearch, modalUploadAudit, modalAsymmetry, modalMissingClause].forEach((d) => {
+  [modalEvidenceTrace, modalQuickSearch, modalUploadAudit, modalMissingClause].forEach((d) => {
     d?.addEventListener("click", (e) => {
       if (e.target === d) d.close();
     });
@@ -3104,9 +2994,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // CTAs to Enter the Auditor Workspace (Only processes AFTER click)
   [
     document.getElementById("btn-landing-nav-workspace"),
-    document.getElementById("btn-hero-open-workspace"),
-    document.getElementById("btn-landing-nav-demo"),
-    document.getElementById("btn-hero-launch-demo")
+    document.getElementById("btn-hero-open-workspace")
   ].forEach((btn) => {
     btn?.addEventListener("click", () => enterAuditorApp("all"));
   });
@@ -3136,34 +3024,6 @@ document.addEventListener("DOMContentLoaded", () => {
       openUploadModal();
     });
   });
-
-  // =========================================================================
-  // EMIL KOWALSKI HOVER DETAIL INTERACTIONS
-  // =========================================================================
-  const clauseHoverTriggers = document.querySelectorAll(".hover-detail-trigger");
-  const clauseHoverTooltip = document.getElementById("clause-hover-tooltip");
-  const clauseTooltipBody = document.getElementById("clause-tooltip-body");
-
-  const clauseExplanations = {
-    "exposure-asymmetry": "Unilateral Termination Risk: Provider reserves sole discretionary power to terminate upon 30 days' notice without cause, while Customer has zero reciprocal rights. Immediate breach of institutional procurement standard.",
-    "exposure-refund": "Fee Forfeiture Trap: Clause permits Provider to retain 100% of unamortized annual subscription payments following their own discretionary termination without cause. Violates standard commercial remedies."
-  };
-
-  clauseHoverTriggers.forEach((trigger) => {
-    trigger.addEventListener("mouseenter", () => {
-      const key = trigger.getAttribute("data-detail");
-      if (clauseTooltipBody && clauseExplanations[key]) {
-        clauseTooltipBody.textContent = clauseExplanations[key];
-        clauseHoverTooltip?.classList.add("active");
-      }
-    });
-
-    trigger.addEventListener("mouseleave", () => {
-      clauseHoverTooltip?.classList.remove("active");
-    });
-  });
-
-
 
   function escapeHtml(str) {
     if (!str) return "";
