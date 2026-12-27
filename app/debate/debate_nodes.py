@@ -5,7 +5,8 @@ from app import diagnostics
 from app.auditing.auditor import Auditor
 from app.verification.verifier import Verifier
 from app.verification.grounding import ground_evidence
-from app.verification.rule_checks import check as rule_check, sides_from_parties
+from app.verification.rule_checks import check as rule_check, remove_invented, sides_from_parties
+from app.verification.severity import fair_severity
 from app.verification.verification_models import VerificationResult
 
 
@@ -78,16 +79,23 @@ class DebateNodes:
 
             return state
 
+        severity, why_lowered = fair_severity(finding)
+        if why_lowered:
+            diagnostics.record("severity_lowered", round=state.get("round_number", 1), title=finding.get("title", ""),
+                               was=finding.get("severity"), now=severity, reason=why_lowered)
+            finding["severity"] = severity
+
         verification = self.verifier.verify(
             finding=finding,
             evidence=evidence,
         )
         verification["grounding"] = grounding_report
         # Code checks for what the Skeptic tends to miss: a limit the quotes do not state, and
-        # a mutual clause described as one-sided. They can only turn ACCEPTED into CORRECTED
-        checked = rule_check(finding, verification, sides_from_parties(state.get("parties")))
+        # a mutual clause described as one-sided. They reopen an accepted finding; the one complaint
+        # they overrule is "the claim is one-sided" about a claim that says "either party"
+        checked = rule_check(finding, verification, sides_from_parties(state.get("parties")), evidence)
         if checked.get("verdict") != verification.get("verdict"):
-            diagnostics.record("rule_check", round=state.get("round_number", 1), problems=checked["rule_checks"])
+            diagnostics.record("rule_check", round=state.get("round_number", 1), problems=checked.get("rule_checks", []), verdict=checked["verdict"])
         verification = checked
 
         state["verification"] = verification
@@ -158,6 +166,11 @@ class DebateNodes:
             "verdict",
             "UNKNOWN",
         )
+
+        if state.get("finding"):
+            state["finding"] = remove_invented(state["finding"], state.get("evidence", []))
+            if state["finding"].get("removed_statements"):
+                diagnostics.record("invented_removed", statements=state["finding"]["removed_statements"])
 
         state["finished"] = True
 

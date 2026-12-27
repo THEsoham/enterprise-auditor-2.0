@@ -31,7 +31,7 @@
    - **Auditor Agent (local Qwen3-4B, fine-tuned)**: Probes the contract for hidden risks, asymmetries, and non-standard terms.
    - **Quote Grounding Check (code, not an LLM)**: Every quoted piece of evidence must appear verbatim in the retrieved contract text; paraphrased or invented quotes are discarded and the chunk ID / page are corrected to where the text really is.
    - **Skeptic Verifier (local Llama-3.2-3B, fine-tuned; a different family from the Auditor)**: Adversarially challenges findings against the cited text.
-   - **Rule Checks (code, not an LLM)**: After the Skeptic, code checks for a limit word ("sole", "exclusive", "cannot") the quotes do not contain, and for an "either party" clause described as one-sided. Either sends the finding back to the Auditor as CORRECTED. Each verdict records which model produced it (`verifier_model`). If the verifier fails, the finding is marked `UNVERIFIED` and dropped — never silently accepted.
+   - **Rule Checks (code, not an LLM)**: After the Skeptic, code checks for a limit word ("sole", "exclusive", "cannot") the quotes do not contain, and for an "either party" clause described as one-sided, for a risk filed as a protection, and for figures or actions the contract does not contain. Any of these sends the finding back to the Auditor, and an invented figure is removed before the report is written. An inflated "critical" on an ordinary term, such as 1% late interest, is lowered. Each verdict records which model produced it (`verifier_model`). If the verifier fails, the finding is marked `UNVERIFIED` and dropped — never silently accepted.
    - **Stopping Rules**: Automatic convergence or structured rebuttal when claims are ambiguous.
 
 4. **🎯 3 Plain-English Risk Categories**

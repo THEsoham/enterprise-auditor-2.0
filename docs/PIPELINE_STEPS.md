@@ -100,6 +100,13 @@ For each question, one at a time by default (`LLM_PARALLEL`):
 4. **Verifier**, local `contract-skeptic` (Llama-3.2-3B, fine-tuned): checks the finding against the text
    and gives a verdict: ACCEPTED, CORRECTED, AMBIGUOUS, REJECTED or UNSUPPORTED. If it fails
    or replies with unreadable JSON, the finding is UNVERIFIED and dropped.
+   **Code checks** (`app/verification/rule_checks.py`, `numbers.py`) then look for what the Verifier
+   misses: figures or actions the contract does not contain, limits no quote states, a mutual clause
+   called one-sided, and a risk filed as a protection. They reopen the finding, and any sentence
+   with an invented fact that is still there at the end is replaced by the contract's own words.
+   The one Skeptic complaint they overrule is "this is one-sided" about a claim that already says
+   "either party". Before the Verifier runs, `severity.py` lowers an inflated "critical" (a common
+   or mutual term becomes medium, anything else without a grave term becomes high); it never raises one.
 5. **Rebuttal**: if the verdict is CORRECTED or AMBIGUOUS, the Auditor revises its finding and
    the Verifier checks again (2 rounds by default, `MAX_DEBATE_ROUNDS`).
 

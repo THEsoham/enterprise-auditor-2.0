@@ -219,6 +219,7 @@ class Verifier:
             contradictions=[str(c) for c in result.get("contradictions") or []],
             confidence=max(0.0, min(confidence, 1.0)),
             verifier_model=used_model,
+            checks=result.get("checks") if isinstance(result.get("checks"), dict) else {},
         ).model_dump()
 
     def _local_verify(self, prompt: str) -> tuple[str | None, str]:

@@ -29,6 +29,7 @@ from app.auditing.job_facts import JobFactsExtractor, company_name
 from app.auditing.missing_clauses import MissingClauseDetector
 from app.auditing.obligation_extractor import ObligationExtractor
 from app.debate.debate_graph import DebateEngine
+from app.verification.numbers import conflicting_figures
 from app.scoring.risk_scorer import RiskScorer
 from app.scoring.health_score import HealthScore
 from app.graph.graph_builder import GraphBuilder
@@ -39,7 +40,7 @@ from app.reports.markdown_exporter import MarkdownExporter
 
 # Bump when extraction, chunking or retrieval changes, so audits saved by an older
 # version are run again instead of being served from the cache (see main._saved_report)
-PIPELINE_VERSION = "2.11"
+PIPELINE_VERSION = "2.12"
 
 
 def _pages_label(pages: list[int]) -> str:
@@ -82,6 +83,12 @@ def coverage_warnings(notes: dict, dropped: list[dict]) -> list[str]:
             f"Warning: this document contains text that tries to give orders to an AI reviewer, on "
             f"{_pages_label(sorted({o['page'] for o in orders}))}: \"{orders[0]['text'][:160]}\". It was left out of the "
             "audit. Ask the other party why it is there."
+        )
+    conflicts = notes.get("conflicting_figures", [])
+    if conflicts:
+        warnings.append(
+            "The words and digits of a figure disagree: " + ", ".join(f'"{c}"' for c in conflicts[:5])
+            + ". Have this corrected before signing; the audit cannot know which one is meant."
         )
     hidden = notes.get("hidden_text", [])
     if hidden:
@@ -127,6 +134,9 @@ def keep_grounded_finding(finding: dict, verification: dict) -> dict:
     verdict = str(verification.get("verdict", "")).upper()
     evidence = finding.get("evidence") or []
     all_quotes_grounded = bool(evidence) and all(item.get("grounded") for item in evidence)
+    # The Skeptic and a code check agree that something is wrong: do not overrule them
+    if verification.get("rule_checks"):
+        return verification
     if verdict != "UNSUPPORTED" or verification.get("verifier_model") == "grounding-check" or not all_quotes_grounded:
         return verification
     return {
@@ -186,6 +196,7 @@ class AuditPipeline:
         print("[1/9] Ingesting PDF and mapping pages...")
         with diagnostics.timed("ingest"):
             pages, self.extraction_notes = load_pdf_with_notes(pdf_path)
+            self.extraction_notes["conflicting_figures"] = conflicting_figures("\n".join(p["text"] for p in pages))
 
         # 2. Tables, read before chunking so their rows reach the chunks intact
         self.indexed_tables = []

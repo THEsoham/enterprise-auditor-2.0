@@ -232,6 +232,8 @@ or "no_issue" / "not_found" as described in your instructions."""
 
 def revise_prompt(query: str, finding: dict, verification: dict, evidence: list[dict]) -> str:
     """The user message for a rebuttal round, after the Skeptic's review."""
+    # The Skeptic's raw yes/no checks are for code; its verdict and reasoning say the same in words
+    verification = {k: v for k, v in verification.items() if k != "checks"}
     return f"""A reviewer (the Skeptic) checked your previous finding. Re-evaluate it.
 
 AUDIT QUESTION:

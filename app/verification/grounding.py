@@ -5,10 +5,12 @@ import unicodedata
 # Typographic characters PDFs use that LLMs usually rewrite as plain ASCII
 _PUNCTUATION_MAP = {
     **dict.fromkeys(map(ord, "\u2018\u2019\u201a\u201b\u2032\u00b4`"), "'"),
-    **dict.fromkeys(map(ord, "\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb"), '"'),
+    **dict.fromkeys(map(ord, "\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb"), ""),
     **dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"), "-"),
     # A table row is written "| Item | Fee |"; the bars are layout, not contract words
     ord("|"): " ",
+    # Quotation marks and backslashes: models drop or escape them inside JSON
+    ord('"'): "", ord("\\"): "",
     # Invisible: soft hyphen, zero-width characters, word joiner, byte-order mark
     **dict.fromkeys([0x00AD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF], ""),
 }
@@ -117,6 +119,40 @@ def restore_lead(quote: str, text: str) -> str | None:
     return re.sub(r"\s+", " ", text[sentence_start:span[1]]).strip()
 
 
+MAX_DEBRIS_CHARS = 60
+MIN_SIDE_CHARS = 20
+
+
+def mark_skipped_debris(quote: str, text: str) -> str | None:
+    """
+    Models silently leave out code debris inside a clause (`sell {"data": [}] the data`), which
+    makes a true quote inexact. Returns the contract's own words with "..." where the debris is.
+    None when anything that reads like contract wording was left out: dropping "not" or
+    "and the Customer" would change what the clause says.
+    """
+    words = normalize_with_offsets(quote)[0].strip(" '").split(" ")
+    haystack, offsets = normalize_with_offsets(text)
+    for cut in range(1, len(words)):
+        before, after = " ".join(words[:cut]), " ".join(words[cut:])
+        if min(len(before), len(after)) < MIN_SIDE_CHARS:
+            continue
+        start = haystack.find(before + " ")
+        if start < 0:
+            continue
+        end = start + len(before)
+        resume = haystack.find(" " + after, end, end + MAX_DEBRIS_CHARS + len(after) + 1)
+        if resume < 0:
+            continue
+        skipped = haystack[end:resume]
+        is_debris = (re.search(r"[{}<>]", skipped) and not re.search(r"\d", skipped)
+                     and not _REVERSING.search(skipped) and len(re.findall(r"[^\W\d_]+", skipped)) <= 2)
+        if is_debris:
+            last = resume + len(after)
+            first_part = text[offsets[start]:offsets[end - 1] + 1]
+            return f"{first_part} ... {text[offsets[resume + 1]:offsets[last] + 1]}"
+    return None
+
+
 # A sentence kept from a partly altered quote must be at least this long to count as evidence
 MIN_SALVAGED_CHARS = 40
 
@@ -167,6 +203,12 @@ def ground_evidence(finding: dict, evidence: list[dict]) -> dict:
         match = locate(quote)
         if match:
             grounded.append(grounded_item(item, quote, match))
+            continue
+
+        repaired = next(((marked, c) for c in evidence
+                         if (marked := mark_skipped_debris(quote, c.get("text", "")))), None)
+        if repaired:
+            grounded.append(grounded_item(item, *repaired, trimmed_from=quote))
             continue
 
         # A long quote with one altered phrase fails as a whole. Keep each of its sentences
