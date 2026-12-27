@@ -173,6 +173,20 @@ class MissingClauseDetector:
                 "in any 12-month period, with at least 60 days' written notice of any increase."
             ),
         },
+        {
+            "id": "renewal-notice-window",
+            "title": "Fair Window to Stop Automatic Renewal",
+            "category": "term_renewal",
+            "risk_level": "medium",
+            "why_it_matters": (
+                "The contract renews by itself. If notice to stop it is due more than 90 days ahead, or no deadline "
+                "is given, it is easy to miss and be bound for another full period."
+            ),
+            "recommended_clause": (
+                "Either Party may prevent renewal by written notice at least thirty (30) days before the end of the "
+                "current term, and Provider shall send a reminder sixty (60) days before that date."
+            ),
+        },
     ]
 
     # Protections a buyer of goods (a car, equipment, stock) should look for
@@ -402,7 +416,7 @@ class MissingClauseDetector:
     def _check_customer_convenience_termination_parity(self, sentences, text_lower):
         convenience = [
             s for s in sentences
-            if re.search(r"terminat", s, re.IGNORECASE) and re.search(r"convenience|without cause", s, re.IGNORECASE)
+            if re.search(r"terminat", s, re.IGNORECASE) and re.search(r"convenience|without cause|for any reason|for no reason|at will", s, re.IGNORECASE)
         ]
         if not convenience:
             return "PRESENT", "Neither party has a convenience termination right."
@@ -440,21 +454,23 @@ class MissingClauseDetector:
     def _check_confidentiality_clause_present(self, sentences, text_lower):
         return self._present_if(
             sentences,
-            r"confidential information.{0,80}\b(?:shall|must|will)\b|\b(?:shall|must|will)\b.{0,80}confidential",
+            r"confidential information.{0,80}\b(?:shall|must|will)\b|\b(?:shall|must|will)\b.{0,80}confidential"
+            r"|\bkeep\b.{0,100}\b(?:secret|confidential|in confidence)\b|\bshall not disclose\b",
             "No confidentiality obligations found.",
         )
 
     def _check_liability_clause_present(self, sentences, text_lower):
         return self._present_if(
             sentences,
-            r"limitation of liability|aggregate liability|liability.{0,80}shall not exceed|shall not be liable",
+            r"limitation of liability|aggregate liability|liability.{0,80}shall not exceed|shall not be liable"
+            r"|\bliability\b.{0,100}\b(?:is|are|be)\s+(?:limited|capped|restricted)\b|\bneither party (?:is|shall be|will be) liable\b",
             "No limitation of liability clause found.",
         )
 
     def _check_termination_clause_present(self, sentences, text_lower):
         return self._present_if(
             sentences,
-            r"\bterminat\w*\b.{0,40}\bagreement\b",
+            r"\bterminat\w*\b.{0,40}\bagreement\b|\b(?:may|can)\s+(?:end|cancel)\s+this\s+(?:agreement|contract)\b",
             "No termination clause found.",
         )
 
@@ -494,6 +510,22 @@ class MissingClauseDetector:
             return "PRESENT", self._quote(cap)
         return "MISSING", "The contract charges fees but nothing limits how much they can rise."
 
+    # Longer than this and a yearly reminder is easily missed; 30 to 90 days is usual
+    MAX_REASONABLE_RENEWAL_NOTICE_DAYS = 90
+
+    def _check_renewal_notice_window(self, sentences, text_lower):
+        """Only for contracts that renew by themselves: is the deadline to stop it a fair one?"""
+        renewal = self._find(
+            sentences,
+            r"\b(?:automatically\s+(?:renew|extend)|(?:renews?|extends?|rolls?\s+over)\b.{0,40}\b(?:automatically|further|successive|additional))",
+        )
+        if not renewal:
+            return None
+        window = re.search(r"(\d{1,3})\)?\s*(?:calendar\s+)?(day|month)s?\b[^.]{0,40}\b(?:before|prior)", renewal, re.IGNORECASE)
+        if not window:
+            return "VAGUE", self._quote(renewal, 400)
+        days = int(window.group(1)) * (30 if window.group(2).lower() == "month" else 1)
+        return ("PRESENT" if days <= self.MAX_REASONABLE_RENEWAL_NOTICE_DAYS else "VAGUE"), self._quote(renewal, 400)
 
     # --- sale of goods checks ------------------------------------------------
 

@@ -6,9 +6,9 @@ Settings (environment variables):
 - LLM_BASE_URL       the model server, default http://127.0.0.1:11434/v1 (Ollama on this machine)
 - LLM_API_KEY        sent as the bearer token, for a server behind a tunnel that checks one
 - LLM_MODEL          the Auditor, which writes findings (default contract-auditor:
-                     qwen3.5:4b with a 12K context, made by scripts/setup_local_models.py)
+                     Qwen3-4B fine-tuned, 12K context, made by scripts/setup_local_models.py)
 - LLM_VERIFIER_MODEL the Skeptic, deliberately a different model so a model never marks
-                     its own work (default contract-skeptic: qwen2.5:3b, 12K context)
+                     its own work (default contract-skeptic: Llama-3.2-3B fine-tuned, 8K context)
 - LLM_EMBED_MODEL    embeddings for vector search (default nomic-embed-text)
 - LLM_TIMEOUT        seconds to wait for one reply (default 300; local models are slow)
 - LLM_PARALLEL       audit probes sent to the model at once (default 1: one laptop GPU)
@@ -55,6 +55,15 @@ def client() -> OpenAI:
         timeout=float(os.getenv("LLM_TIMEOUT", "300")),
         max_retries=1,
     )
+
+
+def estimate_tokens(text: str) -> int:
+    """
+    Rough token count, erring high. English is about 4 characters a token, but Hindi, Tamil or
+    Chinese is close to one, and a prompt over the context window is cut off without an error.
+    """
+    plain = sum(1 for ch in text if ord(ch) < 0x250)
+    return plain // 4 + (len(text) - plain) + 1
 
 
 # Models whose server cannot run JSON mode. llama.cpp builds a grammar from the model's

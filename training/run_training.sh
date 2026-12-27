@@ -34,7 +34,8 @@ build() {  # role hf-base ollama-name
     echo "=== $role: $base -> $name ==="
     if [ -z "${SKIP_TRAIN:-}" ]; then
         python "$REPO/training/train_lora.py" --base "$base" --data "$REPO/training/data/${role}_train.jsonl" \
-            --out "$out" --max-len "${MAX_LEN:-6144}" --epochs "${EPOCHS:-1}" ${COMPILE:+--compile}
+            --out "$out" --max-len "${MAX_LEN:-6144}" --epochs "${EPOCHS:-1}" ${COMPILE:+--compile} \
+            --decision-weight "${DECISION_WEIGHT:-1}"
     fi
     cp "$out/train_log.jsonl" "$REPO/training/results/$name-train-log.jsonl"
     rm -rf "$REPO/models/$name-lora" && mkdir -p "$REPO/models/$name-lora"
@@ -60,14 +61,21 @@ save_file({k: v.to(torch.bfloat16) for k, v in load_file(sys.argv[1]).items()}, 
 case "${1:-all}" in
     generator) build generator Qwen/Qwen3-4B-Instruct-2507 contract-auditor ;;
     # The Skeptic is a different family from the Auditor (Microsoft vs Alibaba), so the two
-    # are unlikely to share the same blind spots
-    skeptic)   build skeptic microsoft/Phi-3.5-mini-instruct contract-skeptic ;;
+    # are unlikely to share the same blind spots. The checks and verdict get 4x the loss weight
+    skeptic)   DECISION_WEIGHT="${DECISION_WEIGHT:-4}" build skeptic microsoft/Phi-3.5-mini-instruct contract-skeptic ;;
+    # Llama 3.2 3B (Meta). unsloth/ is an ungated, unchanged copy of meta-llama/Llama-3.2-3B-Instruct
+    # (Llama 3.2 Community License), so no Hugging Face login is needed. Hugging Face's own
+    # downloader stalled on this connection, so a copy fetched with curl into $WORK/hf/ is used
+    # when present (see training/README.md)
+    skeptic-llama)
+        llama="$WORK/hf/Llama-3.2-3B-Instruct"; [ -f "$llama/model-00001-of-00002.safetensors" ] || llama=unsloth/Llama-3.2-3B-Instruct
+        DECISION_WEIGHT="${DECISION_WEIGHT:-4}" build skeptic "$llama" contract-skeptic-llama ;;
     # The first experiment: a Qwen Skeptic, kept for comparison (see training/README.md)
     skeptic-qwen) build skeptic Qwen/Qwen2.5-3B-Instruct contract-skeptic-qwen ;;
     all)
-        build skeptic microsoft/Phi-3.5-mini-instruct contract-skeptic
+        DECISION_WEIGHT="${DECISION_WEIGHT:-4}" build skeptic microsoft/Phi-3.5-mini-instruct contract-skeptic
         build generator Qwen/Qwen3-4B-Instruct-2507 contract-auditor
         ;;
-    *) echo "usage: $0 [generator|skeptic|skeptic-qwen|all]"; exit 1 ;;
+    *) echo "usage: $0 [generator|skeptic|skeptic-llama|skeptic-qwen|all]"; exit 1 ;;
 esac
 echo "done"

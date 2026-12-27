@@ -5,10 +5,11 @@ The app uses two local models through Ollama:
 | Role | Ollama name | Base model | Why this one |
 |---|---|---|---|
 | Auditor (generator) | `contract-auditor` | Qwen3-4B-Instruct-2507 | The strongest instruction model that fits fully on a 6 GB GPU at 4-bit, with a long enough context (the Auditor's prompts are 3-6K tokens) and reliable JSON output |
-| Skeptic (verifier) | `contract-skeptic` | Phi-3.5-mini-instruct (Microsoft) | A different family from the Auditor, trained on different data, so the two are less likely to share the same blind spots; small enough to sit next to the Auditor in memory |
+| Skeptic (verifier) | `contract-skeptic` | Llama-3.2-3B-Instruct (Meta) | A different family from the Auditor, trained on different data, so the two are less likely to share the same blind spots; small enough to sit next to the Auditor in memory. Of the fine-tuned Skeptics on the v3 test set it lets the fewest flaws through and is the fastest (see [v3](#v3-data-and-loss-changes-and-rule-checks-in-code)) |
 
-The first Skeptic experiment used Qwen2.5-3B-Instruct. It is kept as `contract-skeptic-qwen`
-so the two can be compared (see [Results](#results)).
+Earlier Skeptics were compared and dropped (see [Results](#results)): Qwen2.5-3B-Instruct
+(`contract-skeptic-qwen`) and Phi-3.5-mini-instruct v1-v3 (`contract-skeptic`). Their scores stay in
+`training/results/`; `run_training.sh skeptic-qwen` or `skeptic` trains them again.
 
 Both are trained with **QLoRA**: the base model is loaded in 4-bit, and small LoRA adapters
 (about 30 M trainable parameters, about 1 % of the model) are trained on top. The adapters are in
@@ -154,6 +155,62 @@ What the v2 runs showed about the conversion:
 - `ollama show` displays `TEMPLATE {{ .Prompt }}` for an imported GGUF, but Ollama 0.40 uses the
   chat template stored in the file: adding explicit templates changed no score.
 
+#### v3: data and loss changes, and rule checks in code
+
+On the sample contract, both base models (qwen3.5 Auditor, qwen2.5 Skeptic) described the
+"either Party" renewal clause as binding only the Customer, and the Skeptic accepted all six
+findings, three of them flawed. v3 changed:
+
+- **No wrong-page flaws.** The app's grounding check (`app/verification/grounding.py`) fixes chunk
+  and page before the Skeptic sees a finding, so the Skeptic never meets one. The Skeptic prompt
+  now says so, and the `cited` / `found` / `location_ok` checks are gone.
+- **A new flaw, `one_sided`:** a mutual clause ("either party", "each party") described as binding
+  one party. Five mutual scenarios carry a hand-written `one_sided` claim (3 train, 2 holdout);
+  they are drawn 3x as often. New checks `clause_binds`, `claim_binds`, `mutual_ok`.
+- **Decision tokens weighted 4x** (`--decision-weight`, `DECISION_WEIGHT`): the checks and verdict
+  are about a third of a Skeptic answer, and with equal weights the reasoning text dominated.
+- The generator data is unchanged byte for byte, so the Auditor scores above stay comparable.
+
+Third test set (100 examples, 51 flawed; the count of flaws waved through is what matters):
+
+| Model | Right verdict | Flaws waved through | Correct findings rejected |
+|---|---|---|---|
+| qwen2.5:3b, base, v3 prompt | 25 % | 1 / 51 | 47 / 49 |
+| llama3.1:8b, base, v3 prompt | 26 % | 0 / 51 | 49 / 49 |
+| Phi-3.5 v3, fine-tuned | 48 % | 32 / 51 | 13 / 49 |
+| Phi-3.5 v3 + rule checks | | 26 / 51 | 13 / 49 |
+| Llama-3.2-3B, fine-tuned | 56 % | 28 / 51 | 9 / 49 |
+| **Llama-3.2-3B + rule checks (the app's Skeptic)** | | **21 / 51** | **9 / 49** |
+
+- The base models object to everything with the v3 prompt (with the old prompt, qwen2.5 accepted
+  everything on the sample contract), so neither is usable as is.
+- Phi-3.5 v3's verdict always follows its checks. The failure is earlier: for most flaws it marks
+  every check as passed. It misses 7 of 10 off-topic quotes, which the fine-tuned Qwen2.5-3B
+  Skeptic caught every time: Phi seems to learn this task less well than Qwen at this size.
+- `app/verification/rule_checks.py` catches two flaws in code, after the Skeptic: a limit word in
+  the claim ("sole", "exclusive", "cannot", ...) that no quote contains, and a mutual clause whose
+  claim names one side only. It fires on 0 of the 354 correct findings in the train and test data,
+  catches all 10 added limits, and turns ACCEPTED into CORRECTED (so the Auditor revises); it
+  never drops a finding. ("only" is not checked: claims use it to describe, and it caused most
+  false alarms.)
+
+**Llama-3.2-3B** (`bash training/run_training.sh skeptic-llama`, same v3 data and 4x decision
+weight) replaced Phi-3.5 as the app's Skeptic: fewer flaws through and fewer correct findings
+blocked, and 3.9 s per check against Phi's 14.8 s. Training took 28 min (loss 0.41 to 0.016,
+3.4 GB peak); the longest example is 2.4K Llama tokens, and Ollama gives it an 8K context
+(grouped-query attention keeps that under 1 GB).
+
+- What still gets through (28 flaws before the rule checks): 11 of 15 wrong severities, 7 of 10
+  added limits (all caught by the rule checks), 5 of 7 swapped parties, all 4 one-sided claims,
+  1 of 5 contradictions. It catches 9 of 10 off-topic quotes, which Phi mostly missed.
+- The rule-check figure is worked out from the per-flaw counts: the added-limit rule reads only
+  the finding and its quotes, and it caught all 10 test cases; the one-sided rule caught none of
+  the 4 holdout ones.
+- Hugging Face's downloader (Xet backend) stalled at 0 bytes on this connection, while plain
+  `curl` ran at 1.5-2.7 MB/s. The files were fetched with `curl -C -` into
+  `~/ea-train/hf/Llama-3.2-3B-Instruct/`; `run_training.sh skeptic-llama` uses that folder when
+  it exists, and `merge_lora.py` accepts a local folder.
+
 ## torch.compile
 
 `train_lora.py --compile` (or `COMPILE=1 bash training/run_training.sh ...`) compiles each
@@ -194,3 +251,5 @@ The flag stays, so it can be retried on newer versions: check the first steps'
 | Out of GPU memory at the first step | Ollama still had a model loaded. `ollama stop <model>` before training |
 | `prepare_model_for_kbit_training` uses 1.5 GB more | Not used: it casts the embeddings to fp32. Gradient checkpointing and input gradients are enabled by hand |
 | C: filled up during the merge, and WSL crashed | WSL's virtual disk (`ext4.vhdx`) grows and never shrinks on its own; deleting files inside only frees room for new files inside. Keep about 16 GB free; `run_training.sh` deletes the merged weights as soon as they are converted. The adapter was already saved, so `SKIP_TRAIN=1` redid only the merge and conversion. Clear old base models from `~/.cache/huggingface/hub` (folders and their blobs) |
+| `set: pipefail: invalid option name` from `run_training.sh` | The script had Windows (CRLF) line endings, which bash rejects. It is stored with LF now, and `.gitattributes` keeps `*.sh` files LF on Windows checkouts |
+| Hugging Face downloads stuck at 0 bytes in WSL, or at ~100 KB/s | Two causes. A slow connection (every site measured 15-200 KB/s one day): train a base model already in `~/.cache/huggingface/hub`, with `HF_HUB_OFFLINE=1`. And `snapshot_download` stalling at 0 bytes even when the connection is fast: download the files with `curl -sSL -C - -o <file> https://huggingface.co/<repo>/resolve/main/<file>` into a folder and pass that folder as `--base` |

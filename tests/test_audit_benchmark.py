@@ -1,4 +1,3 @@
-import pytest
 import pymupdf
 from pathlib import Path
 
@@ -7,7 +6,7 @@ from app.ingestion.table_extractor import TableExtractor
 from app.ingestion.signature_analyzer import SignatureAnalyzer
 from app.chunking.semantic_chunker import chunk_pages, split_large_text
 from app.retrieval.bm25 import BM25Index
-from app.retrieval.retriever import Retriever, expand_query
+from app.retrieval.retriever import expand_query
 from app.auditing.audit_planner import AuditPlanner
 from app.auditing.missing_clauses import MissingClauseDetector
 from app.auditing.obligation_extractor import ObligationExtractor

@@ -24,7 +24,8 @@ def main():
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    base_dir = Path(snapshot_download(args.base))
+    # A local folder (e.g. a model downloaded with curl) or a Hugging Face model id
+    base_dir = Path(args.base) if Path(args.base).is_dir() else Path(snapshot_download(args.base))
     adapter_dir = Path(args.adapter)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -55,7 +56,7 @@ def main():
                     merged += 1
                 # f16, not the base's bf16: the LoRA change is only 0.2-0.5 % of a weight's size,
                 # and bf16 (8-bit mantissa) rounds away about half of it; f16 (10-bit) keeps ~93 %.
-                # The GGUF is converted to f16 next anyway. Phi-3.5 and Qwen weights fit f16's range.
+                # The GGUF is converted to f16 next anyway. Phi-3.5, Qwen and Llama weights fit f16's range.
                 if weight.is_floating_point():
                     weight = weight.to(torch.float16)
                 tensors[key] = weight

@@ -39,7 +39,7 @@ from app.reports.markdown_exporter import MarkdownExporter
 
 # Bump when extraction, chunking or retrieval changes, so audits saved by an older
 # version are run again instead of being served from the cache (see main._saved_report)
-PIPELINE_VERSION = "2.10"
+PIPELINE_VERSION = "2.11"
 
 
 def _pages_label(pages: list[int]) -> str:
@@ -74,6 +74,20 @@ def coverage_warnings(notes: dict, dropped: list[dict]) -> list[str]:
         warnings.append(
             f"The PDF has {len(comments)} reviewer comment(s) on {_pages_label(sorted({c['page'] for c in comments}))}. "
             "Comments are not contract text and were not audited."
+        )
+
+    orders = notes.get("ai_instructions", [])
+    if orders:
+        warnings.append(
+            f"Warning: this document contains text that tries to give orders to an AI reviewer, on "
+            f"{_pages_label(sorted({o['page'] for o in orders}))}: \"{orders[0]['text'][:160]}\". It was left out of the "
+            "audit. Ask the other party why it is there."
+        )
+    hidden = notes.get("hidden_text", [])
+    if hidden:
+        warnings.append(
+            f"{_pages_label(sorted({h['page'] for h in hidden})).capitalize()}: some text is invisible or too small "
+            f"to read: \"{hidden[0]['text'][:160]}\"."
         )
 
     unverified = [d for d in dropped if d["reason"] == "unverified"]
@@ -343,13 +357,15 @@ class AuditPipeline:
                 result = engine.run(
                     query=query_text,
                     sections=getattr(probe, "target_sections", None),
+                    parties=parties,
                     search_queries=getattr(probe, "search_queries", None),
                 )
                 finding = result.get("finding")
                 verification = result.get("verification")
 
-                if not finding and result.get("audit_status") in {"no_issue", "not_found"}:
-                    # The Auditor looked and found nothing to report: a result, not a loss
+                if not finding and result.get("audit_status") in {"no_issue", "not_found", "withdrawn"}:
+                    # The Auditor looked and found nothing to report, or withdrew its finding
+                    # after the Skeptic's review: a result, not a loss
                     return {
                         "checked": {
                             "target_area": target_area or query_text[:50],

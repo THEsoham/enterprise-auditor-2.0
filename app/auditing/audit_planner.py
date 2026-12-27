@@ -375,7 +375,10 @@ class AuditPlanner:
             "probe_id": "probe-non-solicitation",
             "category": "restrictive_covenants",
             "target_area": "Non-Solicitation / Restrictive Covenants",
-            "keywords": ["non-solicit*", "solicit*", "non-compet*", "no-hire", "restrictive covenant*"],
+            "keywords": [
+                "non-solicit*", "solicit*", "non-compet*", "no-hire", "hire", "hiring", "recruit*", "poach*",
+                "not employ", "restrictive covenant*",
+            ],
             "query_template": (
                 "Are there non-solicitation, no-hire or non-compete restrictions? Who do they bind, how long do "
                 "they last after the contract ends, and are they balanced?"
@@ -688,11 +691,6 @@ class AuditPlanner:
     @staticmethod
     def _heading_pattern(template: dict) -> re.Pattern | None:
         return keyword_pattern(template["keywords"] + template.get("heading_keywords", []))
-
-    def _match_section_to_probe(self, section_name: str, templates: list[dict] | None = None) -> str | None:
-        """The first probe whose keywords appear in this section heading, as whole words."""
-        matches = self._match_section_to_probes(section_name, templates)
-        return matches[0] if matches else None
 
     def _match_section_to_probes(self, section_name: str, templates: list[dict] | None = None) -> list[str]:
         """

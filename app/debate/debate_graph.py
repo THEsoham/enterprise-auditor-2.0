@@ -80,12 +80,14 @@ class DebateEngine:
         query: str,
         sections: list[str] | None = None,
         search_queries: list[str] | None = None,
+        parties: dict | None = None,
     ) -> dict:
 
         initial_state: DebateState = {
             "query": query,
             "sections": list(sections or []),
             "search_queries": list(search_queries or []),
+            "parties": dict(parties or {}),
             "audit_status": "",
             "audit_reasoning": "",
             "finding": None,

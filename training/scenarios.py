@@ -183,6 +183,9 @@ SCENARIOS = [
                summary=""),
       false_claim="Only {C}'s liability is capped; {P}'s liability is unlimited.",
       false_why="The cap of {amt} applies to the liability of either party.",
+      # A mutual term described as binding one side: the claim is otherwise right
+      one_sided="{P}'s total liability is capped at {amt} in aggregate, and the cap also applies to breaches of confidentiality.",
+      one_sided_why="The text caps the liability of \"either party\", not only {P}'s: {C}'s liability is capped at {amt} too.",
       slots={"amt": ["USD 10,000", "USD 25,000", "INR 5,00,000", "EUR 15,000"]}),
     S(probe="probe-liability", type="protection", heading="LIMITATION OF LIABILITY", holdout=True,
       clauses=["Each party's aggregate liability shall not exceed the fees paid in the twelve (12) months preceding the claim.",
@@ -196,7 +199,9 @@ SCENARIOS = [
                why="An important safeguard worth keeping.",
                nego="Keep this clause unchanged.", prov="", cust="", summary=""),
       false_claim="{P}'s liability for data protection breaches is capped at twelve months' fees.",
-      false_why="The text excludes {P}'s data protection and security breaches from the cap and makes that liability unlimited."),
+      false_why="The text excludes {P}'s data protection and security breaches from the cap and makes that liability unlimited.",
+      one_sided="Only {C}'s liability is capped at twelve months' fees, and {P}'s liability for breaching its data protection or security obligations and its IP indemnity is unlimited.",
+      one_sided_why="The twelve-month cap applies to \"each party\", including {P}; only {P}'s data protection, security and IP indemnity liabilities fall outside it."),
 
     # ---------------- data retention ----------------
     S(probe="probe-data-retention", type="risk", severity="high", heading="CUSTOMER DATA",
@@ -301,6 +306,8 @@ SCENARIOS = [
                why="Easy to be locked into another term by missing the window.",
                nego="{P} shall remind {C} in writing at least sixty (60) days before each renewal, and either party may give notice of non-renewal up to thirty (30) days before the end of the term.",
                prov="", cust="", summary=""),
+      one_sided="After an initial term of {y1} years the contract renews automatically for {y2}-year terms unless {C} gives notice of non-renewal at least {n1} days before the term ends.",
+      one_sided_why="The text lets \"either party\" give notice of non-renewal, not only {C}: {P} can also stop the renewal with {n1} days' notice.",
       false_claim="The contract ends after its initial term unless both parties agree in writing to renew it.",
       false_why="The text renews the contract automatically unless notice of non-renewal is given {n1} days before the term ends.",
       slots={"y1": [1, 2, 3], "y2": [1, 2], "n1": [60, 90, 120]}),
@@ -510,6 +517,8 @@ SCENARIOS = [
                nego="Keep this clause unchanged.", prov="", cust="", summary=""),
       false_claim="Only {C} is bound by the confidentiality obligations.",
       false_why="The duty binds each party equally.",
+      one_sided="{P} must protect {C}'s Confidential Information with at least reasonable care, subject to standard exclusions, for {y1} years after termination.",
+      one_sided_why="The duty binds \"each party\": {C} must protect {P}'s Confidential Information on the same terms, not only the other way round.",
       slots={"y1": [2, 3, 5]}),
     S(probe="probe-confidentiality", type="risk", severity="medium", heading="NON-DISCLOSURE", holdout=True,
       clauses=["Each party shall keep the other party's Confidential Information confidential during the term of this Agreement.",
@@ -522,7 +531,9 @@ SCENARIOS = [
                plain="A year after the contract ends, the other side is free to share even your trade secrets.",
                why="Protection for sensitive information expires too soon.",
                nego="Obligations in respect of trade secrets and personal data shall survive for so long as the information remains confidential.",
-               prov="", cust="", summary="")),
+               prov="", cust="", summary=""),
+      one_sided="{P}'s confidentiality obligations, including for trade secrets, end one year after termination.",
+      one_sided_why="The obligations in the clause bind \"each party\", so they end one year after termination for {C} as well as {P}."),
 
     # ---------------- indemnification ----------------
     S(probe="probe-indemnification", type="protection", heading="INDEMNIFICATION",

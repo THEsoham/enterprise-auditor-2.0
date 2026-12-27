@@ -1,8 +1,10 @@
 import math
 import re
+import unicodedata
 from collections import Counter
 
 from app.chunking.semantic_chunker import search_text
+from app.ingestion.text_cleanup import strip_invisible
 
 
 # Standard English stopwords to eliminate noise in BM25 scoring
@@ -46,10 +48,22 @@ def stem(word: str) -> str:
     return word
 
 
+# Letters and digits of any script. The ranges are the vowel signs and accents that \\w leaves out
+# (combining marks, Arabic, Indian scripts, Thai), without which "अनुबंध" would fall apart
+WORD = re.compile(r"[\w.\-\u0300-\u036f\u064b-\u065f\u0900-\u0dff\u0e31-\u0e4e]+")
+
+
 def tokenize(text: str) -> list[str]:
     """Tokenize text into lowercase stemmed words, filtering stopwords."""
-    words = re.findall(r"\b[a-zA-Z0-9_\-\.]{2,}\b", text.lower())
-    return [stem(w) for w in words if w not in STOPWORDS]
+    tokens = []
+    for word in WORD.findall(strip_invisible(unicodedata.normalize("NFKC", text).lower())):
+        word = word.strip("-.")
+        if len(word) < 2 or word in STOPWORDS:
+            continue
+        # "sub-contractor" is also found by "subcontractor" and by "contractor"
+        parts = [p for p in word.split("-") if len(p) >= 2 and p not in STOPWORDS] if "-" in word else []
+        tokens += [stem(w) for w in [word.replace("-", "") if parts else word, *(parts if len(parts) > 1 else [])]]
+    return tokens
 
 
 class BM25Index:

@@ -302,16 +302,29 @@ def locate(quote: str, chunks: list[dict]) -> str:
     return "not found"
 
 
-def checks(finding: dict, ex: dict, **failed: bool) -> dict:
+MUTUAL_TEXT = re.compile(r"\b(either|each|both|neither) part(y|ies)\b|\bmutual(ly)?\b|\bboth sides\b", re.I)
+
+
+def clause_binds(finding: dict) -> str:
+    """Whether the quoted clause gives the same right or duty to both parties."""
+    quotes = " ".join(e["quote"] for e in finding.get("evidence") or [])
+    return "both parties" if MUTUAL_TEXT.search(quotes) else "one party"
+
+
+def checks(finding: dict, ex: dict, claim_binds: str | None = None, **failed: bool) -> dict:
     """The comparisons the Skeptic writes down BEFORE its verdict. The first Phi-3.5 Skeptic,
     trained to give the verdict first, decided and then made up a reason (a wrong page for a
-    correct finding). Spelling out the cited and the real location makes the verdict follow
-    from a comparison the model has already written."""
-    evidence = finding.get("evidence") or []
-    cited = "; ".join(f"{e['chunk_id']} page {e['page']}" for e in evidence)
-    found = "; ".join(locate(e["quote"], ex["evidence"]) for e in evidence)
-    result = {"cited": cited, "found": found, "location_ok": cited == found}
-    for key in ("on_topic", "parties_ok", "no_added_limit", "severity_ok", "claim_matches_text"):
+    correct finding), so the verdict must follow from comparisons already written down.
+    Quote locations are not among them: the app's grounding check fixes chunk and page before
+    the Skeptic sees a finding. Who the clause binds is: a mutual term described as one-sided
+    is the mistake both local models made on the sample contract."""
+    binds = clause_binds(finding)
+    claimed = claim_binds or binds
+    result = {"clause_binds": binds, "claim_binds": claimed}
+    for key in ("on_topic", "parties_ok"):
+        result[key] = not failed.get(key, False)
+    result["mutual_ok"] = binds == claimed
+    for key in ("no_added_limit", "severity_ok", "claim_matches_text"):
         result[key] = not failed.get(key, False)
     return result
 
@@ -329,8 +342,10 @@ def verification(verdict: str, reasoning: str, support: list[dict], contradictio
     }
 
 
-def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict]]:
-    """(kind, finding shown to the Skeptic, correct review) for one rendered supported example."""
+def skeptic_variants(ex: dict, rng: random.Random, one_sided: bool = False) -> list[tuple[str, dict, dict]]:
+    """(kind, finding shown to the Skeptic, correct review) for one rendered supported example.
+    one_sided adds the mutual-term-described-as-one-sided flaw (Skeptic data only, so the
+    generator's revision examples, and its scores, stay comparable with earlier runs)."""
     scn, values, finding = ex["scn"], ex["values"], ex["answer"]
     p, c = values["P"], values["C"]
     topic = PROBE_TOPICS[scn["probe"]]
@@ -443,7 +458,24 @@ def skeptic_variants(ex: dict, rng: random.Random) -> list[tuple[str, dict, dict
             reasoning = f"The evidence contradicts the claim. {why}"
             verdict = "REJECTED"
         failed = {"no_added_limit": True} if verdict == "CORRECTED" else {"claim_matches_text": True}
-        variants.append(("contradicted", bad, verification(verdict, reasoning, finding["evidence"], [false_claim], 0.9, checks(bad, ex, **failed))))
+        # "Only X is bound" against a mutual clause, or "both" against a one-sided one
+        if MUTUAL_TEXT.search(false_claim):
+            claimed = "both parties"
+        elif re.search(r"\bonly\b", false_claim, re.I) and clause_binds(bad) == "both parties":
+            claimed = "one party"
+        else:
+            claimed = None
+        variants.append(("contradicted", bad, verification(verdict, reasoning, finding["evidence"], [false_claim], 0.9,
+                                                           checks(bad, ex, claim_binds=claimed, **failed))))
+
+    # A mutual term described as binding only one party
+    if one_sided and scn.get("one_sided") and clause_binds(finding) == "both parties":
+        bad = copy.deepcopy(finding)
+        bad["claim"] = fill(scn["one_sided"], values)
+        reasoning = (f"The quotes support the substance, but the claim describes a mutual term as one-sided. "
+                     f"{fill(scn['one_sided_why'], values)} The claim should read: {finding['claim']}")
+        variants.append(("one_sided", bad, verification("CORRECTED", reasoning, finding["evidence"], [bad["claim"]], 0.9,
+                                                        checks(bad, ex, claim_binds="one party"))))
     return variants
 
 
@@ -533,14 +565,24 @@ def build(split: str, n_generator: int, n_skeptic: int, seed: int) -> tuple[list
             user = revise_prompt(ex["query"], bad, review, ex["evidence"])
             generator.append({"kind": kind, "messages": chat(GENERATOR_SYSTEM, user, ex["answer"]), "expected": ex["answer"]})
 
+    # Mutual-clause scenarios are few, so they are drawn three times as often
+    skeptic_pool = [s for s in supported_pool for _ in range(3 if s.get("one_sided") else 1)]
     while len(skeptic) < n_skeptic:
-        ex = render(rng.choice(supported_pool), rng)
+        ex = render(rng.choice(skeptic_pool), rng)
         if not ex:
             continue
-        variants = skeptic_variants(ex, rng)
+        # No wrong-page flaw: the grounding check corrects chunk and page before the Skeptic runs,
+        # and training on it taught the Phi-3.5 Skeptic to invent location errors
+        variants = [v for v in skeptic_variants(ex, rng, one_sided=True) if v[0] != "page"]
+        flaws = variants[1:]
         # Almost half the reviews are of correct findings, so the Skeptic does not learn to always
         # object (at a third, the first Phi-3.5 Skeptic rejected every correct finding)
-        kind, finding, review = variants[0] if rng.random() < 0.45 else rng.choice(variants[1:] or variants)
+        if rng.random() < 0.45 or not flaws:
+            kind, finding, review = variants[0]
+        elif any(v[0] == "one_sided" for v in flaws) and rng.random() < 0.5:
+            kind, finding, review = next(v for v in flaws if v[0] == "one_sided")
+        else:
+            kind, finding, review = rng.choice(flaws)
         skeptic.append({"kind": kind, "messages": chat(SKEPTIC_SYSTEM, build_prompt(finding, ex["evidence"]), review),
                         "expected": review})
     return generator, skeptic

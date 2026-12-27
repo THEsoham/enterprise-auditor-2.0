@@ -1,9 +1,8 @@
 import json
-import re
 
 from pydantic import BaseModel, Field
 
-from app.verification.grounding import _PUNCTUATION_MAP
+from app.verification.grounding import find_quote
 
 
 class DocumentChunk(BaseModel):
@@ -43,41 +42,13 @@ def page_at(chunk: dict, index: int) -> int:
     return page
 
 
-def _normalized_with_offsets(text: str) -> tuple[str, list[int]]:
-    """
-    The text normalized the way grounding.normalize does it (punctuation unified,
-    lowercase, whitespace collapsed), plus the original offset of every normalized character.
-    """
-    chars: list[str] = []
-    offsets: list[int] = []
-    in_space = False
-    for index, char in enumerate(str(text or "").translate(_PUNCTUATION_MAP).lower()):
-        if char.isspace():
-            in_space = True
-            continue
-        if in_space and chars:
-            chars.append(" ")
-            offsets.append(index)
-        in_space = False
-        chars.append(char)
-        offsets.append(index)
-    return "".join(chars), offsets
-
-
 def page_of_quote(chunk: dict, quote: str) -> int | None:
     """
     The page a quote from this chunk is on, or None if the quote is not in the chunk.
-    Ignores case, whitespace and curly quotes, like the grounding check. With "...",
-    the page of the first fragment is used.
+    Matches the way the grounding check does. With "...", the first fragment's page is used.
     """
-    haystack, offsets = _normalized_with_offsets(chunk.get("text", ""))
-    needle = re.split(r"\.{3}|…", _normalized_with_offsets(quote)[0].strip(" \"'"))[0].strip(" .,;:")
-    if not needle:
-        return None
-    position = haystack.find(needle)
-    if position < 0:
-        return None
-    return page_at(chunk, offsets[position])
+    span = find_quote(quote, chunk.get("text", ""))
+    return page_at(chunk, span[0]) if span else None
 
 
 def page_label(metadata: dict) -> str:

@@ -1,3 +1,4 @@
+from app import diagnostics
 from app.auditing.finding_generator import FindingGenerator
 from app.retrieval.retriever import Retriever
 
@@ -39,6 +40,22 @@ class Auditor:
             query=query,
             evidence=evidence,
         )
+
+        # "Not in the contract" cannot be right when a section heading is about the topic. Small
+        # models say it when one part of a long question has no answer, so ask once more, plainly:
+        # repeating the same question with less evidence gets the same reply.
+        if not finding and sections and self.generator.last_status == "not_found":
+            in_section = [c for c in evidence if (c.get("metadata") or {}).get("section") in sections]
+            if in_section:
+                names = "' and '".join(dict.fromkeys(c["metadata"]["section"] for c in in_section))
+                diagnostics.record("second_look", sections=sections)
+                finding = self.generator.generate(
+                    query=(
+                        f"The section '{names}' is in the evidence and is about this topic. "
+                        "Is what it says a risk or a protection for the Customer?"
+                    ),
+                    evidence=in_section,
+                )
 
         return {
             "status": "supported" if finding else self.generator.last_status or "unsupported",

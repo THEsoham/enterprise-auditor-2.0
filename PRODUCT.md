@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Vanilla HTML, CSS, JavaScript (ES6+) frontend with Python FastAPI backend and ChromaDB / LangChain hybrid retrieval.
+Vanilla HTML, CSS, JavaScript (ES6+) frontend with Python FastAPI backend and hybrid retrieval (BM25 + ChromaDB, cross-encoder reranking) and a LangGraph debate.
 
 ## Users
 

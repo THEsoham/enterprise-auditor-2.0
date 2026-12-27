@@ -1,59 +1,120 @@
 import re
+import unicodedata
 
 
 # Typographic characters PDFs use that LLMs usually rewrite as plain ASCII
-_PUNCTUATION_MAP = str.maketrans({
-    "‘": "'",
-    "’": "'",
-    "“": '"',
-    "”": '"',
-    "–": "-",
-    "—": "-",
-    " ": " ",
-})
+_PUNCTUATION_MAP = {
+    **dict.fromkeys(map(ord, "\u2018\u2019\u201a\u201b\u2032\u00b4`"), "'"),
+    **dict.fromkeys(map(ord, "\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb"), '"'),
+    **dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"), "-"),
+    # A table row is written "| Item | Fee |"; the bars are layout, not contract words
+    ord("|"): " ",
+    # Invisible: soft hyphen, zero-width characters, word joiner, byte-order mark
+    **dict.fromkeys([0x00AD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF], ""),
+}
 
 MIN_QUOTE_CHARS = 8
-
-
-def normalize(text: str) -> str:
-    """Lowercase, unify punctuation, and collapse whitespace/line wraps."""
-    text = str(text or "").translate(_PUNCTUATION_MAP).lower()
-    return re.sub(r"\s+", " ", text).strip()
-
+# With "..." in a quote, the text left out may be at most this long. Further apart, two
+# unrelated clauses could be joined into a sentence the contract never says.
+MAX_ELLIPSIS_GAP = 400
 
 # A sub-clause number at the start of a clause ("2.2 ", "12.1. "). A quote that runs across
 # two sub-clauses often drops the number between them, which changes no words of the contract.
 _CLAUSE_NUMBER = re.compile(r"(?:(?<=^)|(?<=[\s\"'(]))\d{1,3}(?:\.\d{1,3})+\.?\s")
+# A hyphen inside a word, with or without a line break after it ("termi-\nnate", "third-party").
+# Only between letters: "10-15" must never become "1015".
+_WORD_HYPHEN = re.compile(r"(?<=[^\W\d_])-\s*(?=[^\W\d_])")
 
 
-def _strip_clause_numbers(text: str) -> str:
-    return re.sub(r"\s+", " ", _CLAUSE_NUMBER.sub("", text)).strip()
+def normalize_with_offsets(text: str) -> tuple[str, list[int]]:
+    """
+    The text as quotes are compared: lowercase, with punctuation and ligatures unified,
+    whitespace collapsed, and in-word hyphens and sub-clause numbers left out. Also returns
+    the original offset of every character kept, to find the page a quote is on.
+    """
+    chars: list[str] = []
+    offsets: list[int] = []
+    for index, original in enumerate(str(text or "")):
+        mapped = _PUNCTUATION_MAP.get(ord(original), original)
+        if "\ufb00" <= mapped <= "\ufb06":
+            mapped = unicodedata.normalize("NFKC", mapped)
+        for char in mapped.lower():
+            if char.isspace():
+                if not chars or chars[-1] == " ":
+                    continue
+                char = " "
+            chars.append(char)
+            offsets.append(index)
+
+    for pattern in (_WORD_HYPHEN, _CLAUSE_NUMBER):
+        joined = "".join(chars)
+        dropped = {i for m in pattern.finditer(joined) for i in range(*m.span())}
+        if dropped:
+            chars = [c for i, c in enumerate(chars) if i not in dropped]
+            offsets = [o for i, o in enumerate(offsets) if i not in dropped]
+    while chars and chars[-1] == " ":
+        chars.pop()
+        offsets.pop()
+    return "".join(chars), offsets
+
+
+def find_quote(quote: str, text: str) -> tuple[int, int] | None:
+    """
+    (start, end) of the quote in the original text, or None when it is not there verbatim
+    (see normalize_with_offsets for what is ignored). Ellipses are allowed: the fragments
+    between "..." must appear in order and close together.
+    """
+    needle = normalize_with_offsets(quote)[0].strip(" \"'")
+    if len(needle) < MIN_QUOTE_CHARS:
+        return None
+    fragments = [f.strip(" .,;:") for f in re.split(r"\.{3}|\u2026", needle)]
+    fragments = [f for f in fragments if f]
+    if not fragments:
+        return None
+
+    haystack, offsets = normalize_with_offsets(text)
+    start = haystack.find(fragments[0])
+    while start >= 0:
+        end = start + len(fragments[0])
+        for fragment in fragments[1:]:
+            index = haystack.find(fragment, end, end + MAX_ELLIPSIS_GAP + len(fragment))
+            if index < 0:
+                break
+            end = index + len(fragment)
+        else:
+            return offsets[start], offsets[end - 1] + 1
+        start = haystack.find(fragments[0], start + 1)
+    return None
 
 
 def quote_in_text(quote: str, text: str) -> bool:
+    return find_quote(quote, text) is not None
+
+
+# Words that reverse or limit what follows them in a sentence
+_REVERSING = re.compile(r"\b(?:not|no|never|neither|nor|unless|except|without|cannot)\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"[.;:!?]\s+(?=[\"'\u201c(]?[A-Z\d])")
+MAX_LEAD_CHARS = 250
+
+
+def restore_lead(quote: str, text: str) -> str | None:
     """
-    True when the quote appears verbatim in the text (ignoring case, whitespace,
-    curly quotes and sub-clause numbers such as "2.2"). Ellipses are allowed:
-    every fragment between "..." must appear in order.
+    The quote from the start of its sentence, when the part left off would reverse it:
+    "liable for any loss" is word for word in "Provider shall not be liable for any loss".
+    None when nothing important was left off.
     """
-    q = _strip_clause_numbers(normalize(quote)).strip(" \"'")
-    if len(q) < MIN_QUOTE_CHARS:
-        return False
-
-    haystack = _strip_clause_numbers(normalize(text))
-    fragments = [f.strip(" .,;:") for f in re.split(r"\.{3}|…", q)]
-    fragments = [f for f in fragments if f]
-    if not fragments:
-        return False
-
-    position = 0
-    for fragment in fragments:
-        index = haystack.find(fragment, position)
-        if index < 0:
-            return False
-        position = index + len(fragment)
-
-    return True
+    span = find_quote(quote, text)
+    if not span:
+        return None
+    sentence_start = 0
+    for match in _SENTENCE_END.finditer(text):
+        if match.end() > span[0]:
+            break
+        sentence_start = match.end()
+    lead = text[sentence_start:span[0]]
+    if len(lead) > MAX_LEAD_CHARS or not _REVERSING.search(lead):
+        return None
+    return re.sub(r"\s+", " ", text[sentence_start:span[1]]).strip()
 
 
 # A sentence kept from a partly altered quote must be at least this long to count as evidence
@@ -83,6 +144,9 @@ def ground_evidence(finding: dict, evidence: list[dict]) -> dict:
 
     def grounded_item(item: dict, quote: str, match: dict, **extra) -> dict:
         metadata = match.get("metadata") or {}
+        whole_sentence = restore_lead(quote, match.get("text", ""))
+        if whole_sentence:
+            extra["extended_from"], quote = quote, whole_sentence
         # A chunk can run over a page break, so find the page the quote itself is on
         page = page_of_quote(match, quote) or metadata.get("page_number", item.get("page"))
         return {

@@ -5,8 +5,9 @@ import time
 from dotenv import load_dotenv
 
 from app import diagnostics
+from app.llm import estimate_tokens
 from app.retrieval.bm25 import BM25Index
-from app.retrieval.reranker import Reranker
+from app.retrieval.reranker import Reranker, fuse_with_vector_rank
 from app.retrieval.embeddings import EmbeddingService
 from app.retrieval.vector_store import VectorStore
 
@@ -58,12 +59,12 @@ UNLINKED_TERMS = {
 }
 
 
-def full_context_max_chars() -> int:
+def full_context_max_tokens() -> int:
     try:
         tokens = int(os.getenv("FULL_CONTEXT_MAX_TOKENS", DEFAULT_FULL_CONTEXT_MAX_TOKENS))
     except ValueError:
         tokens = DEFAULT_FULL_CONTEXT_MAX_TOKENS
-    return max(tokens, 0) * 4
+    return max(tokens, 0)
 
 
 def find_definitions(chunks: list[dict]) -> dict[str, str]:
@@ -190,7 +191,8 @@ class Retriever:
     1. BM25 Keyword Search (lexical precision for specific terms & clause numbers)
     2. Dense Vector Search (semantic similarity for conceptual queries)
     3. Reciprocal Rank Fusion (RRF) to merge candidate lists
-    4. Fast Cross-Validation / Reranking
+    4. A reranker that reads the question and each candidate together (reranker.py)
+    5. Added context: split sections, cross-referenced clauses and definitions (expand_context)
     """
 
     def __init__(self):
@@ -247,18 +249,19 @@ class Retriever:
                     }
                     for i in range(len(c_ids))
                 ])
-        except Exception:
-            pass
+        except Exception as error:
+            # Every search would come back empty and read as "not in the contract"
+            raise RuntimeError(f"The search index could not be read: {error}") from error
 
     def whole_document(self) -> list[dict] | None:
         """
         Every chunk in reading order when the contract is short enough to give the Auditor in
         full, so no clause can be missed by search. None for longer contracts.
         """
-        limit = full_context_max_chars()
+        limit = full_context_max_tokens()
         if not limit or not self.ordered_chunks:
             return None
-        if sum(len(c["text"]) for c in self.ordered_chunks) > limit:
+        if sum(estimate_tokens(c["text"]) for c in self.ordered_chunks) > limit:
             return None
         return [dict(c) for c in self.ordered_chunks]
 
@@ -406,7 +409,8 @@ class Retriever:
         1. A short contract is returned whole, in reading order (whole_document).
         2. Otherwise hybrid search (BM25 + embeddings) runs for the question and each of
            extra_queries, and Reciprocal Rank Fusion merges every ranked list.
-        3. The reranker reorders the ~20 candidates by how well each answers the question.
+        3. The reranker reorders the ~20 candidates by how well each answers the question, and its
+           order is fused with the embedding order.
         4. Chunks from the target sections get up to n_results - 2 of the places.
         5. Neighbouring pieces, cross-referenced sections and definitions are added.
         """
@@ -437,7 +441,7 @@ class Retriever:
         reranked = len(candidates) > n_results
         if reranked:
             with diagnostics.purpose("rerank"):
-                candidates = self.reranker.rerank(query, candidates)
+                candidates = fuse_with_vector_rank(self.reranker.rerank(query, candidates), rrf_k=rrf_k)
 
         results = self._select(candidates, n_results=n_results, sections=sections)
         evidence = self.expand_context(results) if expand else results
@@ -490,8 +494,18 @@ class Retriever:
             embeddings = [None] * len(queries)
 
         ranked_lists = []
+        vectors_work = True
         for text, embedding in zip(queries, embeddings):
-            ranked_lists.append(self.vector_search(query=text, n_results=n_candidates, query_embedding=embedding))
+            if vectors_work:
+                try:
+                    ranked_lists.append(
+                        self.vector_search(query=text, n_results=n_candidates, query_embedding=embedding)
+                    )
+                except Exception as error:
+                    # Keyword search still works without the embedding model, so the audit goes on
+                    vectors_work = False
+                    print(f"  [WARN] Vector search skipped, using keyword search only: {error}")
+                    diagnostics.record("vector_search_failed", error=str(error)[:200])
             ranked_lists.append(self.bm25_search(query=expand_query(text), n_results=n_candidates))
 
         scores: dict[str, float] = {}
@@ -510,51 +524,3 @@ class Retriever:
             fused.append(item)
         return fused
 
-    def _hybrid_search(
-        self,
-        query: str,
-        n_results: int,
-        rrf_k: int,
-    ) -> list[dict]:
-        vector_results = self.vector_search(query=query, n_results=n_results * 2)
-
-        self._ensure_loaded()
-
-        bm25_results = self.bm25_search(query=expand_query(query), n_results=n_results * 2)
-
-        # If BM25 has no results or failed, return vector results directly
-        if not bm25_results:
-            return vector_results[:n_results]
-
-        # Reciprocal Rank Fusion (RRF)
-        # RRF_score(d) = 1/(k + rank_bm25) + 1/(k + rank_vec)
-        chunk_scores: dict[str, float] = {}
-        chunk_map: dict[str, dict] = {}
-
-        for item in vector_results:
-            cid = item["chunk_id"]
-            rank = item["vector_rank"]
-            chunk_scores[cid] = chunk_scores.get(cid, 0.0) + (1.0 / (rrf_k + rank))
-            chunk_map[cid] = item
-
-        for item in bm25_results:
-            cid = item["chunk_id"]
-            rank = item["bm25_rank"]
-            chunk_scores[cid] = chunk_scores.get(cid, 0.0) + (1.0 / (rrf_k + rank))
-            if cid not in chunk_map:
-                chunk_map[cid] = item
-
-        # Sort candidate chunks by fused RRF score descending
-        sorted_cids = sorted(
-            chunk_scores.keys(),
-            key=lambda cid: chunk_scores[cid],
-            reverse=True
-        )
-
-        fused_results = []
-        for cid in sorted_cids[:n_results]:
-            chunk_item = chunk_map[cid]
-            chunk_item["rrf_score"] = round(chunk_scores[cid], 5)
-            fused_results.append(chunk_item)
-
-        return fused_results

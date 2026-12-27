@@ -5,23 +5,29 @@ This is more accurate than embeddings or BM25 alone, which score the two separat
 
 Backends, chosen by the RERANKER environment variable:
 - "cohere": Cohere Rerank API (needs COHERE_API_KEY)
-- "local":  a cross-encoder running on the CPU via the optional `fastembed` package
-- "llm":    the local Auditor model scores each chunk (see app/llm.py)
+- "local":  a cross-encoder running on the CPU (`fastembed`, about 0.5 s a question; the model is
+            downloaded once). Contract text never leaves the machine
+- "llm":    the local Auditor model scores each chunk (see app/llm.py); about 16 s a question
 - "none":   keep the hybrid-search order
 - "auto" (default): cohere if COHERE_API_KEY is set, else local if fastembed is
   installed, else llm
+
+fuse_with_vector_rank then combines the reranked order with the embedding order.
 
 Any failure falls back to the original order, so reranking can never break a search.
 """
 
 import json
 import os
+from pathlib import Path
 
 import httpx
 
 COHERE_URL = "https://api.cohere.com/v2/rerank"
 COHERE_MODEL = "rerank-v3.5"
 LOCAL_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+# fastembed's own default is the temp folder, which gets cleared; the model is 80 MB
+MODEL_CACHE = Path(__file__).resolve().parents[2] / "data" / "indexes" / "reranker"
 # Characters of each chunk the LLM reranker reads; enough to judge relevance
 LLM_CHUNK_CHARS = 1200
 
@@ -43,6 +49,24 @@ def choose_backend() -> str:
     if _fastembed_available():
         return "local"
     return "llm"
+
+
+def fuse_with_vector_rank(reranked: list[dict], rrf_k: int = 60) -> list[dict]:
+    """
+    Reciprocal Rank Fusion of the reranker's order and the embedding search's order. Each makes
+    different mistakes: on both benchmark sets (qa/eval/hard_search.py and the audit questions) the
+    two together put the right clause first more often than either the reranker or RRF alone.
+    BM25 still decides which chunks are candidates, but not their final order.
+    """
+    if not any("rerank_score" in c for c in reranked):
+        return reranked  # the reranker was off or failed: keep the hybrid order
+    last = len(reranked) + 1
+
+    def score(position: int, chunk: dict) -> float:
+        return 1 / (rrf_k + position) + 1 / (rrf_k + (chunk.get("vector_rank") or last))
+
+    order = sorted(enumerate(reranked, start=1), key=lambda pair: -score(*pair))
+    return [chunk for _, chunk in order]
 
 
 class Reranker:
@@ -86,7 +110,9 @@ class Reranker:
         if Reranker._local_model is None:
             from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-            Reranker._local_model = TextCrossEncoder(model_name=os.getenv("LOCAL_RERANK_MODEL", LOCAL_MODEL))
+            Reranker._local_model = TextCrossEncoder(
+                model_name=os.getenv("LOCAL_RERANK_MODEL", LOCAL_MODEL), cache_dir=str(MODEL_CACHE)
+            )
         return list(Reranker._local_model.rerank(query, texts))
 
     def _scores_llm(self, query: str, texts: list[str]) -> list[float]:

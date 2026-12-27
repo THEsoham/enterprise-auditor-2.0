@@ -181,9 +181,3 @@ def company_name(facts: list[dict]) -> str | None:
             name = fact.get("value", "").strip()
             return name[:80] if name else None
     return None
-
-
-def facts_summary(facts: list[dict]) -> str:
-    """One line per stated fact, for the audit memo."""
-    return "\n".join(f"{f['label']}: {f['value']}" for f in facts if f.get("value") != NOT_STATED)
-

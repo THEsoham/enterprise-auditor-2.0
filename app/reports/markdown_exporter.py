@@ -177,7 +177,10 @@ class MarkdownExporter:
         if checked_areas:
             md.append("**Also checked, nothing to report:**")
             for area in checked_areas:
-                outcome = "balanced, market-standard terms" if area.get("outcome") == "no_issue" else "no clause found"
+                outcome = {
+                    "no_issue": "balanced, market-standard terms",
+                    "withdrawn": "finding withdrawn after the Skeptic's review",
+                }.get(area.get("outcome"), "no clause found")
                 reason = area.get("reasoning", "")
                 md.append(f"- {area.get('target_area', '')}: {outcome}" + (f". {reason}" if reason else ""))
             md.append("")

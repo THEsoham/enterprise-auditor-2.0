@@ -3,11 +3,11 @@ Create the two local models the app uses in Ollama:
 
   contract-auditor   the Auditor (generator): Qwen3-4B-Instruct-2507, fine-tuned to write
                      grounded contract findings
-  contract-skeptic   the Skeptic (verifier): Phi-3.5-mini-instruct, fine-tuned to check findings
-                     against the contract text (a different family from the Auditor)
+  contract-skeptic   the Skeptic (verifier): Llama-3.2-3B-Instruct (Meta), fine-tuned to check
+                     findings against the contract text (a different family from the Auditor)
 
 The fine-tuned models are the GGUF files training/run_training.sh writes to training/models/
-(4-bit, about 2.5 GB and 2.4 GB; too big for git, so each machine builds them or copies them).
+(4-bit, about 2.5 GB and 2.0 GB; too big for git, so each machine builds them or copies them).
 Without those files, the models are created from the plain base models, which Ollama downloads.
 Either way they get a context window big enough for their prompts: Ollama's default
 (4096 tokens) is smaller than one audit prompt, and it silently cuts off what does not fit.
@@ -25,9 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Context window per model. The Auditor's prompts hold up to a whole short contract (about
 # 6.3K tokens measured); the Skeptic's hold only the finding and its evidence (about 3.4K).
-# Phi-3.5 has no grouped-query attention, so its memory for context is about 5x Qwen's
-# (12K tokens would take 4.8 GB and push half the model onto the CPU); 6K fits the GPU.
-CONTEXT_TOKENS = {"contract-auditor": 12288, "contract-skeptic": 6144}
+# Llama 3.2 has grouped-query attention, so 8K tokens of context take under 1 GB.
+# (The earlier Phi-3.5 Skeptic has none: its context memory is about 5x Qwen's, so it got 6K.)
+CONTEXT_TOKENS = {"contract-auditor": 12288, "contract-skeptic": 8192}
 
 MODELS = {
     # name the app uses: (Ollama base model, fine-tuned GGUF, chat family)
@@ -35,12 +35,16 @@ MODELS = {
     # Both fit a 6 GB laptop GPU entirely; a larger model such as llama3.1:8b spills onto the CPU
     # and runs ~3x slower. They are different families, so a model never checks its own work.
     "contract-auditor": ("qwen3:4b-instruct-2507-q4_K_M", ROOT / "training" / "models" / "contract-auditor.gguf", "qwen"),
-    "contract-skeptic": ("phi3.5:3.8b", ROOT / "training" / "models" / "contract-skeptic.gguf", "phi"),
+    # Llama 3.2 3B let through fewer flawed findings than the Phi-3.5 v3 Skeptic (28 vs 32 of 51)
+    # and wrongly blocked fewer correct ones (9 vs 13 of 49), at about 4x the speed (training/README.md).
+    # A retrained Phi-3.5 file (contract-skeptic.gguf) works with ("phi3.5:3.8b", ..., "phi") and 6144
+    "contract-skeptic": ("llama3.2:3b", ROOT / "training" / "models" / "contract-skeptic-llama.gguf", "llama"),
 }
 # The tokens that end a model's turn: stop there, or a model keeps writing the next turn itself
 STOP_TOKENS = {
     "qwen": ["<|im_start|>", "<|im_end|>"],
     "phi": ["<|end|>", "<|user|>", "<|assistant|>", "<|endoftext|>"],
+    "llama": ["<|eot_id|>", "<|start_header_id|>", "<|end_header_id|>", "<|eom_id|>"],
 }
 # The chat format each family was trained on (the base models' Hugging Face chat templates,
 # which train_lora.py applies). Ollama 0.40 reads the chat template stored in the GGUF and
@@ -54,6 +58,12 @@ TEMPLATES = {
     "phi": (
         "{{- range .Messages }}<|{{ .Role }}|>\n{{ .Content }}<|end|>\n"
         "{{ end }}<|assistant|>\n"
+    ),
+    # Without the "Cutting Knowledge Date / Today Date" lines the Hugging Face template adds:
+    # train_lora.py removes them too. The <|begin_of_text|> token is added by the tokenizer.
+    "llama": (
+        "{{- range .Messages }}<|start_header_id|>{{ .Role }}<|end_header_id|>\n\n{{ .Content }}<|eot_id|>"
+        "{{ end }}<|start_header_id|>assistant<|end_header_id|>\n\n"
     ),
 }
 EMBEDDING_MODEL = "nomic-embed-text"

@@ -1,0 +1,822 @@
+{
+ "model": "contract-skeptic-llama",
+ "metrics": {
+  "correct_rejected": 0.09,
+  "flaw_accepted": 0.28,
+  "json_ok": 1.0,
+  "verdict_ok": 0.56,
+  "by_kind": {
+   "accepted": 0.816,
+   "added_limit": 0.3,
+   "contradicted": 0.0,
+   "off_topic": 0.9,
+   "one_sided": 0.0,
+   "severity": 0.267,
+   "swapped": 0.0
+  },
+  "avg_seconds": 3.9,
+  "examples": 100
+ },
+ "examples": [
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 16.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "contradicted",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "contradicted",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.9
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 3.9
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "contradicted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.8
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.8
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "one_sided",
+   "seconds": 4.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.9
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 4.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "one_sided",
+   "seconds": 4.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.9
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 4.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "one_sided",
+   "seconds": 4.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "contradicted",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "one_sided",
+   "seconds": 4.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "swapped",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 4.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "off_topic",
+   "seconds": 3.5
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.3
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.2
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 4.0
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 1,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "added_limit",
+   "seconds": 3.7
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 1,
+   "kind": "accepted",
+   "seconds": 3.6
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 0,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "contradicted",
+   "seconds": 4.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 3.4
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "accepted",
+   "seconds": 4.1
+  },
+  {
+   "json_ok": 1,
+   "verdict_ok": 1,
+   "flaw_accepted": 0,
+   "correct_rejected": 0,
+   "kind": "severity",
+   "seconds": 3.5
+  }
+ ]
+}

@@ -9,6 +9,8 @@ Beyond plain text, this:
 - reads pages that have no text layer (scans) with OCR when Tesseract is installed,
   and otherwise reports them, so nothing is lost without a warning
 - collects reviewer comments, which are not contract text, for the report
+- rejoins words hyphenated over a line break, and drops invisible characters
+- takes out sentences that give orders to an AI reviewer, and reports text a reader cannot see
 """
 
 import re
@@ -17,6 +19,8 @@ from collections import Counter
 from pathlib import Path
 
 import pymupdf
+
+from app.ingestion.text_cleanup import join_broken_words, remove_ai_instructions, strip_invisible
 
 # Fonts that hold symbols rather than letters (same list as the table extractor)
 SYMBOL_FONTS = ("dingbat", "symbol", "rupee", "wingding")
@@ -77,6 +81,8 @@ def load_pdf_with_notes(pdf_path: str | Path) -> tuple[list[dict], dict]:
         "form_fields": [{"page": 1, "name": "...", "value": "..."}],
         "comments": [{"page": 4, "type": "Text", "text": "..."}],
         "removed_header_footer_lines": 12,
+        "hidden_text": [{"page": 5, "text": "..."}],       # white or tiny text; kept in the audit
+        "ai_instructions": [{"page": 5, "text": "..."}],   # removed from the audit
     }
     """
     pdf_path = Path(pdf_path)
@@ -94,6 +100,8 @@ def load_pdf_with_notes(pdf_path: str | Path) -> tuple[list[dict], dict]:
         "form_fields": [],
         "comments": [],
         "removed_header_footer_lines": 0,
+        "hidden_text": [],
+        "ai_instructions": [],
     }
     page_lines: list[list[str]] = []
     page_zones: list[list[str | None]] = []
@@ -103,6 +111,9 @@ def load_pdf_with_notes(pdf_path: str | Path) -> tuple[list[dict], dict]:
             page_number = page_index + 1
             struck = _struck_rects(page)
             lines, zones, struck_words = _page_lines(page, struck)
+            hidden = _hidden_text(page)
+            if hidden:
+                notes["hidden_text"].append({"page": page_number, "text": hidden})
             if struck_words:
                 notes["struck_text"].append({"page": page_number, "text": " ".join(struck_words)})
 
@@ -129,9 +140,12 @@ def load_pdf_with_notes(pdf_path: str | Path) -> tuple[list[dict], dict]:
 
     notes["removed_header_footer_lines"] = _remove_running_lines(page_lines, page_zones)
 
+    texts = [strip_invisible(normalize_ligatures("\n".join(lines))) for lines in page_lines]
+    vocabulary = "\n".join(texts)
     pages = []
-    for page_index, lines in enumerate(page_lines):
-        text = normalize_ligatures("\n".join(lines)).strip()
+    for page_index, text in enumerate(texts):
+        text, orders = remove_ai_instructions(join_broken_words(text, vocabulary).strip())
+        notes["ai_instructions"] += [{"page": page_index + 1, "text": order} for order in orders]
         if not text:
             notes["pages_without_text"].append(page_index + 1)
         pages.append({"page_number": page_index + 1, "text": text})
@@ -179,6 +193,47 @@ def _page_lines(page, struck: list) -> tuple[list[str], list[str | None], list[s
             zones.append("top" if y1 <= EDGE_ZONE * height else "bottom" if y0 >= (1 - EDGE_ZONE) * height else None)
 
     return lines, zones, struck_words
+
+
+# Text smaller than this cannot be read on paper or at normal zoom
+MIN_READABLE_SIZE = 4.0
+WHITE = 0xF8
+
+
+def _hidden_text(page) -> str:
+    """
+    Text a reader would not see: white on a white page, or tiny. White text on a filled shape or
+    an image (a dark table header) is visible, so it does not count.
+    """
+    spans = [
+        span for block in page.get_text("dict")["blocks"] if block.get("type") == 0
+        for line in block["lines"] for span in line["spans"] if span["text"].strip()
+    ]
+
+    def is_white(span: dict) -> bool:
+        color = span["color"]
+        return min(color >> 16 & 255, color >> 8 & 255, color & 255) >= WHITE
+
+    suspects = [s for s in spans if s["size"] < MIN_READABLE_SIZE or is_white(s)]
+    if not suspects:
+        return ""
+    try:
+        backgrounds = [
+            pymupdf.Rect(d["rect"]) for d in page.get_drawings() if d.get("fill") and min(d["fill"]) < 0.95
+        ]
+    except Exception:
+        backgrounds = []
+    backgrounds += [pymupdf.Rect(i["bbox"]) for i in page.get_image_info()]
+
+    def on_background(span: dict) -> bool:
+        x0, y0, x1, y1 = span["bbox"]
+        middle = pymupdf.Point((x0 + x1) / 2, (y0 + y1) / 2)
+        return any(middle in rect for rect in backgrounds)
+
+    hidden = [s["text"].strip() for s in suspects if s["size"] < MIN_READABLE_SIZE or not on_background(s)]
+    # A few characters are footnote marks or layout leftovers
+    text = " ".join(hidden)
+    return text if len(text) >= 20 else ""
 
 
 def _struck_rects(page) -> list:

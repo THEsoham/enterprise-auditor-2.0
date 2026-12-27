@@ -33,6 +33,11 @@ The search index holds one contract at a time, so the previous contract is remov
 - Running headers and footers are removed by their position on the page.
 - Struck-through text, form fields and reviewer comments are noted separately.
 - Scanned pages are read with OCR when Tesseract is installed.
+- Words hyphenated over a line break are joined again, and invisible characters are dropped
+  (`app/ingestion/text_cleanup.py`).
+- Sentences that give orders to an AI reviewer ("ignore all previous instructions") are left out,
+  and the report warns about them and about text a reader cannot see.
+- DOCX: automatic clause numbers are worked out; tracked deletions and struck text are left out.
 
 ## Step 2: Read tables (`app/ingestion/table_extractor.py`, `table_text.py`)
 - Ruled tables are read with PyMuPDF; a row carried over to the next page is kept.
@@ -40,8 +45,9 @@ The search index holds one contract at a time, so the previous contract is remov
   sees which number belongs to which item.
 
 ## Step 3: Split into chunks (`app/chunking/semantic_chunker.py`)
-- Section-aware: chunks follow the contract's numbered clauses, so a chunk keeps its
-  clause number and heading.
+- Section-aware: chunks follow the contract's clauses, so a chunk keeps its clause number and
+  heading. Reads "7. CUSTOMER'S DATA", "9) Suspension", "§ 11 Liability", "2. Fees. Customer shall",
+  "ARTICLE IV", "SCHEDULE B", Markdown, and unnumbered headings in capitals.
 - Each chunk keeps its page number for citations.
 
 ## Step 4: Build the search index (`app/retrieval/`), **AI used**
@@ -72,8 +78,8 @@ The search index holds one contract at a time, so the previous contract is remov
   model. A fact is kept only if its quote is in the document word for word.
 
 ## Step 6: Missing protections (`app/auditing/missing_clauses.py`)
-Rule-based checklist of 11 protections (disaster recovery, breach-notice window, data deletion,
-subprocessor notice, price-increase cap, ...), each marked PRESENT, VAGUE or MISSING.
+Rule-based checklist of 12 protections (disaster recovery, breach-notice window, data deletion,
+subprocessor notice, price-increase cap, renewal notice, ...), each marked PRESENT, VAGUE or MISSING.
 
 ## Step 7: Deadlines and duties (`app/auditing/obligation_extractor.py`)
 Finds every time limit ("within 30 days"), who it applies to, and whether it is a duty or a right.
@@ -82,14 +88,16 @@ Finds every time limit ("within 30 days"), who it applies to, and whether it is 
 For each question, one at a time by default (`LLM_PARALLEL`):
 
 1. **Retrieve** the relevant clauses: BM25 + vector search merged with **Reciprocal Rank
-   Fusion** (k = 60), then a **reranker** (fastembed, or the local Auditor model). Small contracts
+   Fusion** (k = 60), then a **reranker** (a cross-encoder on the CPU) whose order is fused with the
+   embedding order. If the embedding model is down, keyword search goes on alone. Small contracts
    (under 6,000 tokens, to fit the model's 12K context) are sent whole instead. Clause references ("see Section 4.3") are
    followed, up to 2 hops.
-2. **Auditor**, local `contract-auditor` (`qwen3.5:4b`): answers the question as a finding: risk or protection,
+2. **Auditor**, local `contract-auditor` (Qwen3-4B, fine-tuned): answers the question as a finding: risk or protection,
    severity, plain-English summary, word-for-word quotes, clause balance.
 3. **Quote check** (code, not AI): every quote must appear word for word in the contract;
-   a partly changed quote keeps only its exact sentences.
-4. **Verifier**, local `contract-skeptic` (`qwen2.5:3b`): checks the finding against the text
+   a partly changed quote keeps only its exact sentences. A quote that cuts off a "not" is
+   completed, and "..." may not join clauses that are far apart.
+4. **Verifier**, local `contract-skeptic` (Llama-3.2-3B, fine-tuned): checks the finding against the text
    and gives a verdict: ACCEPTED, CORRECTED, AMBIGUOUS, REJECTED or UNSUPPORTED. If it fails
    or replies with unreadable JSON, the finding is UNVERIFIED and dropped.
 5. **Rebuttal**: if the verdict is CORRECTED or AMBIGUOUS, the Auditor revises its finding and
@@ -101,9 +109,9 @@ For each question, one at a time by default (`LLM_PARALLEL`):
 | Temperature | 0 (every call) | Same contract, same answer (nearly) |
 | Output format | JSON only (`response_format: json_object`) | Code reads the fields directly |
 | Thinking | Off (`reasoning_effort: none`) | Thinking models otherwise run out of room before the JSON |
-| Context | 12,288 tokens (`scripts/setup_local_models.py`) | Ollama's default 4K is smaller than one prompt |
+| Context | Auditor 12,288 tokens, Skeptic 8,192 (`scripts/setup_local_models.py`); the Skeptic's evidence is cut to fit | Ollama's default 4K is smaller than one prompt |
 | Prompts | System prompt with fixed rules + user prompt with question and contract text | Rules stay the same for every question |
-| Two models | Qwen 3.5 4B audits, Qwen 2.5 3B verifies | A model never checks its own work |
+| Two models | Qwen3-4B audits, Llama-3.2-3B verifies | A model never checks its own work |
 | Timeouts | 300 s per call (`LLM_TIMEOUT`) | Local models are slow; a stuck call still ends |
 | Not set | `max_tokens`, `seed`, `top_p` | Provider defaults |
 

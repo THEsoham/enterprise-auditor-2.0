@@ -46,6 +46,27 @@ SYSTEM_PROMPT = (
 )
 
 
+# The Skeptic has an 8K-token context; its instructions, the finding and the answer need the rest
+MAX_EVIDENCE_TOKENS = 5000
+
+
+def fit_evidence(finding: dict, evidence: list[dict], limit: int = MAX_EVIDENCE_TOKENS) -> list[dict]:
+    """
+    The evidence, cut to what the Skeptic can read. The chunks the finding quotes always stay; the
+    others are added in order while there is room. Without this the model server would drop the
+    start of a long prompt, which is where the finding is, and say nothing.
+    """
+    cited = {item.get("chunk_id") for item in finding.get("evidence") or [] if isinstance(item, dict)}
+    room = limit - sum(llm.estimate_tokens(c.get("text", "")) for c in evidence if c.get("chunk_id") in cited)
+    kept = set(cited)
+    for chunk in evidence:
+        size = llm.estimate_tokens(chunk.get("text", ""))
+        if chunk.get("chunk_id") not in cited and size <= room:
+            kept.add(chunk.get("chunk_id"))
+            room -= size
+    return [c for c in evidence if c.get("chunk_id") in kept]
+
+
 def build_prompt(finding: dict, evidence: list[dict]) -> str:
     """The Skeptic's user message (also used to build fine-tuning data)."""
     evidence_text = "\n\n".join(
@@ -79,27 +100,32 @@ RULES:
 1. Use ONLY the supplied evidence.
 2. Do not invent contractual language.
 3. Check the Auditor's claim against the actual text.
-4. Check whether the quoted evidence actually exists.
+4. The quotes, chunk IDs and page numbers have already been checked by code:
+   every quote is verbatim in the evidence and cited to the right place. Do
+   not re-check locations; check what the quotes MEAN.
 5. Check whether each quote is actually about what the claim says. A real
    quote from a clause on a different topic does not support the claim, so
    the verdict is UNSUPPORTED. Example: a clause about hiring employees
    does not support a claim about ending the contract.
-6. Check whether the page number is correct.
-7. Check whether the chunk ID is correct.
-8. Check whether the severity is proportionate to the text.
-9. Identify contradictions or unsupported claims.
-10. Check that plain_english and why_flagged name the right party for each
-    right, cap or duty. If they reverse who benefits (e.g. say the Provider's
-    liability is unlimited when the text caps it), the verdict is CORRECTED.
-11. Check every limit the claim says the contract sets ("sole remedy", "only",
+6. Check whether the clause binds one party or both. If the text says
+   "either party", "each party", "both parties" or "neither party" but the
+   claim says only one party has the right, duty or cap (e.g. "the Customer
+   must give notice" when either party may), the verdict is CORRECTED.
+7. Check whether the severity is proportionate to the text.
+8. Identify contradictions or unsupported claims.
+9. Check that the claim, plain_english and why_flagged name the right party
+    for each right, cap or duty. If they reverse who benefits (e.g. say the
+    Provider's liability is unlimited when the text caps it), the verdict is
+    CORRECTED.
+10. Check every limit the claim says the contract sets ("sole remedy", "only",
     "exclusive", "no other", "cannot", "at any time"). The limiting word must be
     in the quoted text itself. A contract that gives service credits and says
     nothing more has NOT made them the sole remedy. If the claim adds a limit
     the text does not state, the verdict is CORRECTED: say which words are
     missing, and whether the clause is then a protection for the Customer.
-12. Do not perform a new independent audit.
-13. Do not provide legal advice.
-14. Return ONLY valid JSON.
+11. Do not perform a new independent audit.
+12. Do not provide legal advice.
+13. Return ONLY valid JSON.
 
 Possible verdicts:
 
@@ -109,19 +135,21 @@ AMBIGUOUS    - the evidence could be read either way
 REJECTED     - the evidence contradicts the claim
 UNSUPPORTED  - the evidence does not address the claim
 
-Fill in "checks" first, then decide the verdict from them: "cited" is where the finding
-says each quote is, "found" is where it really is in the evidence above.
+Fill in "checks" first, then decide the verdict from them: "clause_binds" is "both parties"
+if the quoted clause gives the same right or duty to both parties ("either party", "each
+party", "both parties", "neither party"), otherwise "one party"; "claim_binds" is the same
+question asked of the claim. If they differ, mutual_ok is false.
 
 Return exactly this structure:
 
 {{
     "status": "verified",
     "checks": {{
-        "cited": "chunk-XXXX page 1",
-        "found": "chunk-XXXX page 1",
-        "location_ok": true,
+        "clause_binds": "one party",
+        "claim_binds": "one party",
         "on_topic": true,
         "parties_ok": true,
+        "mutual_ok": true,
         "no_added_limit": true,
         "severity_ok": true,
         "claim_matches_text": true
@@ -157,7 +185,7 @@ class Verifier:
         evidence: list[dict]
     ) -> dict:
 
-        prompt = build_prompt(finding, evidence)
+        prompt = build_prompt(finding, fit_evidence(finding, evidence))
 
         with diagnostics.purpose("skeptic"):
             content, used_model = self._local_verify(prompt)

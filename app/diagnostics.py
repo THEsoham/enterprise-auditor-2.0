@@ -35,9 +35,6 @@ class Trace:
         with _lock:
             self.events.append(event)
 
-    def of_kind(self, kind: str) -> list[dict]:
-        return [e for e in self.events if e["kind"] == kind]
-
 
 def start_trace() -> Trace:
     global _active

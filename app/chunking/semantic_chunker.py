@@ -27,6 +27,8 @@ SECTION_PATTERN = re.compile(
     r"([A-Z][A-Z &\-]{2,})"
     r"(?=\s|$)"
 )
+# "The price is 10. THE BUYER shall pay it": a number that ends a sentence, not a heading
+MID_SENTENCE = re.compile(r"[a-z,$\u20ac\u00a3\u20b9][ \t]*$")
 
 # Lettered headings at the start of a line, in title case, ending in a full stop or the line:
 # A. Description of Acquired Vehicle.
@@ -37,7 +39,7 @@ SECTION_PATTERN = re.compile(
 # because a heading has no duty or permission verb.
 LETTERED_SECTION_PATTERN = re.compile(
     r"(?m)^[ \t]*"
-    r"([A-Z])\.[ \t]+"
+    r"([IVX]{2,5}|[A-Z])\.[ \t]+"
     r"([A-Z][^\n.]{2,80}?)"
     r"(?=\.(?:\s|$)|[ \t]*$)"
 )
@@ -75,6 +77,27 @@ ANNEX_PATTERN = re.compile(
     r"[ \t]*$"
 )
 
+# Other ways a numbered heading is written on a line of its own. The separator is optional, so
+# these also need a title that reads like one, and the weaker ones the next number in sequence:
+# 7. CUSTOMER'S DATA    8. FEES, TAXES & INVOICES    2. Fees:    9) Suspension
+# § 11 Liability    12 - INDEMNITY    6 CHARGES    ## 3. Term    **4. SUPPORT**
+NUMBERED_LINE_PATTERN = re.compile(
+    r"(?m)^[ \t]*(?:#{1,4}[ \t]+)?(?:\*\*|__)?"
+    r"(?P<sign>§[ \t]*)?(?P<number>\d{1,2})(?P<separator>[ \t]*[.):\-–—])?[ \t]+"
+    r"(?P<title>[A-Z][^\n|]{2,80}?)"
+    r"(?:\*\*|__)?[ \t]*$"
+)
+# A title that runs into its text: "2. Fees. Customer shall pay ...", as US contracts often do
+RUN_IN_PATTERN = re.compile(
+    r"(?m)^[ \t]*(?P<number>\d{1,2})\.[ \t]+(?P<title>[A-Z][A-Za-z'’&/,\- ]{2,60}?)\.[ \t]+(?=[A-Z\"“(])"
+)
+# Headings without numbers, used only when the document has no numbered ones
+MARKDOWN_HEADING_PATTERN = re.compile(r"(?m)^[ \t]*#{1,4}[ \t]+(?P<title>[^\n#|][^\n|]{1,80}?)[ \t]*#*[ \t]*$")
+CAPS_LINE_PATTERN = re.compile(r"(?m)^[ \t]*(?P<title>[A-Z][A-Z0-9'’&/,()\- ]{3,70}[A-Z)])[ \t]*:?[ \t]*$")
+# An unnumbered capital line is a heading only with this much text under it, so table labels
+# and address lines are not
+MIN_CAPS_SECTION_CHARS = 60
+
 HEADING_VERB = re.compile(r"\b(?:shall|will|may|must|is|are|agrees?|hereby)\b", re.IGNORECASE)
 MAX_TITLE_WORDS = 10
 
@@ -99,7 +122,8 @@ def _starts_paragraph(text: str, position: int) -> bool:
     True when a heading at this position starts a new paragraph rather than continuing
     a wrapped sentence ("... as set out in" / "Schedule B. Late fees apply.").
     """
-    before = text[:position].rstrip()
+    # Only the line before matters, so a long document is not copied for every heading
+    before = text[max(0, position - 500):position].rstrip()
     if not before:
         return True
     previous = before.splitlines()[-1].strip()
@@ -114,7 +138,10 @@ def find_section_headings(text: str) -> list[tuple[int, str, str]]:
     (position, label, title) of each major section heading, in order. The label is the
     number, letter or "ARTICLE 5" / "SCHEDULE A"; the title can be empty.
     """
-    headings = [(m.start(), m.group(1), m.group(2).strip()) for m in SECTION_PATTERN.finditer(text)]
+    headings = [
+        (m.start(), m.group(1), m.group(2).strip()) for m in SECTION_PATTERN.finditer(text)
+        if not MID_SENTENCE.search(text[_line_start(text, m.start()):m.start()])
+    ]
 
     for m in LETTERED_SECTION_PATTERN.finditer(text):
         title = m.group(2).strip()
@@ -141,14 +168,83 @@ def find_section_headings(text: str) -> list[tuple[int, str, str]]:
                 continue
             headings.append((m.start(1), label, title))
 
-    # Several patterns can match the same line; keep the first match on each line
-    kept = []
+    headings += _loose_numbered_headings(text, headings)
+    kept = _one_per_line(text, headings)
+    if len(kept) < 2:
+        kept = _one_per_line(text, kept + _unnumbered_headings(text))
+    return kept
+
+
+def _line_start(text: str, position: int) -> int:
+    return text.rfind("\n", 0, position) + 1
+
+
+def _one_per_line(text: str, headings: list[tuple[int, str, str]]) -> list[tuple[int, str, str]]:
+    """
+    Several patterns can match the same line. Keep the first, unless a later one read more of
+    the title ("INTELLECTUAL PROPERTY/WORK PRODUCT", not "INTELLECTUAL").
+    """
+    kept: list[tuple[int, str, str]] = []
     for heading in sorted(headings):
-        line_start = text.rfind("\n", 0, heading[0]) + 1
-        if kept and text.rfind("\n", 0, kept[-1][0]) + 1 == line_start:
+        if kept and _line_start(text, kept[-1][0]) == _line_start(text, heading[0]):
+            if heading[1] == kept[-1][1] and heading[2].startswith(kept[-1][2]):
+                kept[-1] = (kept[-1][0], heading[1], heading[2])
             continue
         kept.append(heading)
     return kept
+
+
+def _loose_numbered_headings(text: str, found: list[tuple[int, str, str]]) -> list[tuple[int, str, str]]:
+    """
+    Headings in the less common numbered styles. A numbered list item can look the same, so
+    outside capitals with a full stop the number must also carry on the section count.
+    """
+    candidates = []
+    for m in NUMBERED_LINE_PATTERN.finditer(text):
+        title = m.group("title").strip().rstrip(":.").strip()
+        # The heading starts at its first printed character: "## 3.", "**4." or "§ 11"
+        start = m.start() + len(m.group(0)) - len(m.group(0).lstrip())
+        if not _is_title(title) or not _starts_paragraph(text, start):
+            continue
+        capitals = title.isupper()
+        separator = (m.group("separator") or "").strip()
+        if not separator and not m.group("sign") and not capitals:
+            continue  # "14 Harbourline Road" is an address
+        certain = capitals and separator == "."
+        candidates.append((start, m.group("number"), title, certain))
+    for m in RUN_IN_PATTERN.finditer(text):
+        title = m.group("title").strip()
+        if _is_title(title) and len(title.split()) <= 6 and _starts_paragraph(text, m.start("number")):
+            candidates.append((m.start("number"), m.group("number"), title, False))
+
+    accepted = []
+    known = sorted((pos, int(label)) for pos, label, _ in found if label.isdigit())
+    for start, label, title, certain in sorted(candidates):
+        before = [n for pos, n in known if pos < start]
+        after = [n for pos, n in known if pos > start]
+        number = int(label)
+        in_sequence = number == (before[-1] if before else 0) + 1 and all(n > number for n in after[:1])
+        on_known_line = any(_line_start(text, pos) == _line_start(text, start) for pos, _ in known)
+        if certain or in_sequence or on_known_line:
+            accepted.append((start, label, title))
+            if not on_known_line:
+                known = sorted([*known, (start, number)])
+    return accepted
+
+
+def _unnumbered_headings(text: str) -> list[tuple[int, str, str]]:
+    """Markdown headings, else lines in capitals that have a paragraph under them."""
+    marked = [(m.start("title"), m.group("title").strip(" *_"), "") for m in MARKDOWN_HEADING_PATTERN.finditer(text)]
+    if len(marked) >= 2:
+        return marked
+    lines = [m for m in CAPS_LINE_PATTERN.finditer(text)
+             if _is_title(m.group("title")) and _starts_paragraph(text, m.start("title"))]
+    ends = [m.start() for m in lines[1:]] + [len(text)]
+    headings = [
+        (m.start("title"), m.group("title").strip(), "") for m, end in zip(lines, ends)
+        if len(text[m.end():end].strip()) >= MIN_CAPS_SECTION_CHARS
+    ]
+    return headings if len(headings) >= 2 else []
 
 
 def _section_name(label: str, title: str) -> str:
@@ -209,16 +305,6 @@ def _piece_spans(text: str, max_chars: int) -> list[tuple[int, int]]:
 def split_large_text(text: str, max_chars: int) -> list[str]:
     """Split oversized text without cutting sentences when possible."""
     return [text[a:b].strip() for a, b in _piece_spans(text, max_chars) if text[a:b].strip()]
-
-
-def split_sections(text: str) -> list[tuple[str | None, str]]:
-    """
-    Split a document into major sections.
-
-    "9. LIABILITY ... 10. TERMINATION ..." becomes
-    [("9. LIABILITY", "..."), ("10. TERMINATION", "...")]
-    """
-    return [(name, text[a:b]) for a, b, name in _section_spans(text)]
 
 
 def _section_spans(text: str) -> list[tuple[int, int, str | None]]:

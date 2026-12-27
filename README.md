@@ -22,12 +22,16 @@
 
 2. **🔍 Hybrid Retrieval Engine**
    - Combines BM25 lexical keyword search with vector embeddings from a local model (`nomic-embed-text`) in ChromaDB.
-   - Reciprocal Rank Fusion (RRF) for resilient, pinpoint clause retrieval.
+   - Reciprocal Rank Fusion (RRF), then a cross-encoder reranker that runs on the CPU, fused with the embedding order.
+   - Section-aware chunks that keep their heading and page, whatever way the headings are written.
+   - Cross-references ("subject to Clause 4.3"), split sections and defined terms are followed and added.
+   - Measured, not assumed: `qa/eval/hard_search.py` scores each stage on questions that avoid the contract's words.
 
 3. **⚖️ AI Courtroom Multi-Agent Debate**
-   - **Auditor Agent (local `qwen3.5:4b`)**: Probes the contract for hidden risks, asymmetries, and non-standard terms.
+   - **Auditor Agent (local Qwen3-4B, fine-tuned)**: Probes the contract for hidden risks, asymmetries, and non-standard terms.
    - **Quote Grounding Check (code, not an LLM)**: Every quoted piece of evidence must appear verbatim in the retrieved contract text; paraphrased or invented quotes are discarded and the chunk ID / page are corrected to where the text really is.
-   - **Skeptic Verifier (local `qwen2.5:3b`, a different model from the Auditor)**: Adversarially challenges findings against the cited text. Each verdict records which model produced it (`verifier_model`). If the verifier fails, the finding is marked `UNVERIFIED` and dropped — never silently accepted.
+   - **Skeptic Verifier (local Llama-3.2-3B, fine-tuned; a different family from the Auditor)**: Adversarially challenges findings against the cited text.
+   - **Rule Checks (code, not an LLM)**: After the Skeptic, code checks for a limit word ("sole", "exclusive", "cannot") the quotes do not contain, and for an "either party" clause described as one-sided. Either sends the finding back to the Auditor as CORRECTED. Each verdict records which model produced it (`verifier_model`). If the verifier fails, the finding is marked `UNVERIFIED` and dropped — never silently accepted.
    - **Stopping Rules**: Automatic convergence or structured rebuttal when claims are ambiguous.
 
 4. **🎯 3 Plain-English Risk Categories**
@@ -53,8 +57,8 @@ is sent to an outside AI service and there is no per-audit API bill.
 
 | Role | Default model | Setting |
 |---|---|---|
-| Auditor (writes findings) | `contract-auditor` = `qwen3.5:4b`, 12K context | `LLM_MODEL` |
-| Skeptic (checks findings) | `contract-skeptic` = `qwen2.5:3b`, 12K context | `LLM_VERIFIER_MODEL` |
+| Auditor (writes findings) | `contract-auditor` = Qwen3-4B-Instruct-2507, fine-tuned, 12K context | `LLM_MODEL` |
+| Skeptic (checks findings) | `contract-skeptic` = Llama-3.2-3B-Instruct (Meta), fine-tuned, 8K context | `LLM_VERIFIER_MODEL` |
 | Embeddings | `nomic-embed-text` | `LLM_EMBED_MODEL` |
 
 1. Install Ollama and start it.
@@ -65,6 +69,9 @@ is sent to an outside AI service and there is no per-audit API bill.
    ```
 3. `GET /api/health` reports whether the model server answers and which models are missing.
 
+The first audit of a long contract also downloads the reranker (80 MB, from Hugging Face) into
+`data/indexes/reranker`; after that nothing is fetched.
+
 Both models fit a 6 GB laptop GPU. Small local models are slower and less accurate than
 hosted ones: expect an audit to take several minutes, and check results with the QA set in `qa/`.
 
@@ -72,8 +79,8 @@ hosted ones: expect an audit to take several minutes, and check results with the
 
 Render's free plan has no GPU and 512 MB of memory, so it cannot run the models.
 
-* **Simplest:** run the whole app on the machine that runs Ollama and expose it with a tunnel
-  (e.g. Cloudflare Tunnel). No Render needed.
+* **Simplest:** run the whole app on the machine that runs Ollama and share it through a
+  Cloudflare tunnel with `scripts/start_public.ps1`. No Render needed.
 * **Render + your laptop as the model server:** on the laptop, with Ollama running and
   [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed:
   ```powershell
@@ -143,6 +150,7 @@ Open your browser at:
   ```bash
   python qa/eval/run_eval.py --run --repeat 5 --label my-change   # 5 runs of each contract
   python qa/eval/run_eval.py --retrieval                          # search ranks only, no LLM answers
+  python qa/eval/hard_search.py                                   # which search stages earn their place
   python qa/eval/run_eval.py --run --repeat 5 --label after --compare my-change   # is the change real?
   ```
   Besides recall and precision it reports where the right clauses ranked in search and whether
@@ -181,9 +189,13 @@ enterprise-auditor/
 │   ├── indexes/            # Local Chroma vector databases
 │   └── reports/            # Generated audit JSON reports & memos
 ├── demo/                   # Demo contract for live presentations
+├── docs/                   # How the pipeline works, step by step; learning guide
 ├── frontend/               # Single-page web dashboard (HTML, CSS, JS)
-├── scripts/                # CLI audit script
+├── models/                 # LoRA adapters of the fine-tuned Auditor and Skeptics
+├── qa/                     # Contracts with known answers (one built to break the pipeline) and scoring
+├── scripts/                # CLI audit, local model setup, model gateway, public tunnel
 ├── tests/                  # Pytest automated test suite
+├── training/               # Fine-tuning data, scripts and results
 ├── .env.example            # Sanitized environment template
 ├── .gitignore              # Production gitignore rules
 ├── render.yaml             # Render cloud deployment blueprint

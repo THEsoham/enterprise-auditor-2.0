@@ -22,6 +22,7 @@ import json
 import math
 import os
 import random
+import re
 import time
 from pathlib import Path
 
@@ -31,10 +32,26 @@ from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 
-def encode(tokenizer, messages: list[dict], max_len: int):
-    """Token ids of the whole chat, and labels that are -100 everywhere but the answer."""
-    prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True)
-    full = tokenizer.apply_chat_template(messages, tokenize=False)
+def render_chat(tokenizer, messages: list[dict], **kwargs) -> str:
+    """The chat template's text. Llama 3.x templates write "Cutting Knowledge Date ... Today
+    Date: <today>" into the system turn; Ollama's template (scripts/setup_local_models.py) does
+    not, so it is removed to train on exactly what the model sees at run time."""
+    text = tokenizer.apply_chat_template(messages, tokenize=False, **kwargs)
+    return re.sub(r"Cutting Knowledge Date: [^\n]*\nToday Date: [^\n]*\n\n", "", text)
+
+
+# The decision in a Skeptic answer: the "checks" and the verdict, written before the reasoning
+DECISION_END = re.compile(r'"verdict":\s*"[A-Z]+"')
+
+
+def encode(tokenizer, messages: list[dict], max_len: int, decision_weight: float = 1.0):
+    """Token ids of the whole chat, labels that are -100 everywhere but the answer, and a loss
+    weight per token: decision_weight for the answer up to its verdict, 1 for the rest.
+    In a Skeptic answer the checks and verdict are about a third of the tokens (95 of 245 in a
+    typical one), so with equal weights the reasoning text dominates the loss: the Phi-3.5 v2
+    Skeptic copied the reasoning style well and still waved through 42 % of flawed findings."""
+    prompt = render_chat(tokenizer, messages[:-1], add_generation_prompt=True)
+    full = render_chat(tokenizer, messages)
     if not full.startswith(prompt):
         # Templates that rewrite earlier turns: build the answer part by hand
         full = prompt + messages[-1]["content"] + tokenizer.eos_token
@@ -46,18 +63,28 @@ def encode(tokenizer, messages: list[dict], max_len: int):
     if len(full_ids) > max_len:
         return None
     labels = [-100] * len(prompt_ids) + full_ids[len(prompt_ids):]
-    return torch.tensor(full_ids), torch.tensor(labels)
+    weights = [0.0] * len(prompt_ids) + [1.0] * (len(full_ids) - len(prompt_ids))
+    match = DECISION_END.search(messages[-1]["content"]) if decision_weight != 1.0 else None
+    if match:
+        # Token count of the answer up to the verdict (re-tokenizing the prefix can differ by a
+        # token at the cut, which does not matter for a loss weight)
+        head = len(tokenizer(prompt + messages[-1]["content"][: match.end()], add_special_tokens=False)["input_ids"])
+        for t in range(len(prompt_ids), min(head, len(full_ids))):
+            weights[t] = decision_weight
+    return torch.tensor(full_ids), torch.tensor(labels), torch.tensor(weights)
 
 
-def answer_loss(model, input_ids, labels):
-    """Cross-entropy on the answer tokens, applying the output layer to those positions only."""
+def answer_loss(model, input_ids, labels, weights):
+    """Weighted cross-entropy on the answer tokens, applying the output layer to those positions only."""
     causal_lm = model.get_base_model()
     hidden = causal_lm.model(input_ids=input_ids).last_hidden_state  # [1, T, H]
     # Position t predicts token t+1
     targets = labels[:, 1:]
     positions = (targets[0] != -100).nonzero(as_tuple=True)[0]
     logits = causal_lm.lm_head(hidden[0, positions]).float()
-    return F.cross_entropy(logits, targets[0, positions])
+    losses = F.cross_entropy(logits, targets[0, positions], reduction="none")
+    w = weights[0, 1:][positions]
+    return (losses * w).sum() / w.sum()
 
 
 def main():
@@ -72,6 +99,8 @@ def main():
     parser.add_argument("--accum", type=int, default=8)
     parser.add_argument("--limit", type=int, default=0, help="use only this many examples (smoke test)")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--decision-weight", type=float, default=1.0,
+                        help="loss weight on the answer up to its verdict (Skeptic checks + verdict)")
     parser.add_argument("--compile", action="store_true",
                         help="torch.compile each decoder layer (experimental: fails on torch 2.11, see README.md)")
     args = parser.parse_args()
@@ -92,12 +121,12 @@ def main():
         rows = rows[: args.limit]
     examples, skipped = [], 0
     for row in rows:
-        encoded = encode(tokenizer, row["messages"], args.max_len)
+        encoded = encode(tokenizer, row["messages"], args.max_len, args.decision_weight)
         if encoded is None:
             skipped += 1
         else:
             examples.append(encoded)
-    lengths = sorted(len(ids) for ids, _ in examples)
+    lengths = sorted(len(ids) for ids, _, _ in examples)
     print(f"{len(examples)} examples (skipped {skipped} longer than {args.max_len} tokens); "
           f"tokens median {lengths[len(lengths) // 2]}, max {lengths[-1]}", flush=True)
 
@@ -161,10 +190,10 @@ def main():
     log = open(out / "train_log.jsonl", "w", encoding="utf-8")
     optimizer.zero_grad(set_to_none=True)
     for i, index in enumerate(order):
-        ids, labels = examples[index]
-        ids, labels = ids[None].cuda(), labels[None].cuda()
+        ids, labels, weights = examples[index]
+        ids, labels, weights = ids[None].cuda(), labels[None].cuda(), weights[None].cuda()
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            loss = answer_loss(model, ids, labels)
+            loss = answer_loss(model, ids, labels, weights)
         (loss / args.accum).backward()
         running.append(loss.item())
         seen_tokens += ids.shape[1]

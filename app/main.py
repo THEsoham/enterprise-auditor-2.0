@@ -2,8 +2,10 @@ import asyncio
 import contextlib
 import contextvars
 import hashlib
+import html
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -23,6 +25,7 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
     except Exception:
         pass
 
+import pymupdf
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,6 +36,7 @@ from pydantic import BaseModel
 from app import llm
 from app.ingestion.docx_reader import docx_to_text, extract_docx_tables
 from app.ingestion.pdf_loader import ocr_available
+from app.ingestion.text_cleanup import strip_control
 from app.pipeline.audit_pipeline import AuditPipeline, PIPELINE_VERSION
 from app.debate.debate_graph import DebateEngine
 from app.scoring.risk_scorer import RiskScorer
@@ -199,6 +203,23 @@ def _safe_document_path(filename: str) -> Path:
     return path
 
 
+# Windows allows 260 characters for a whole path; a report adds "_audit_memo.md" to the name
+MAX_STEM_CHARS = 100
+WINDOWS_DEVICES = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)$", re.IGNORECASE)
+
+
+def _safe_stem(filename: str) -> str:
+    """
+    The file name without its extension, as it can be stored on any system: characters Windows
+    forbids become "_", and a long name is cut and marked, so two long names stay different.
+    """
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", Path(filename).stem).strip(" .")
+    if len(stem) > MAX_STEM_CHARS:
+        mark = hashlib.sha256(stem.encode("utf-8")).hexdigest()[:8]
+        stem = f"{stem[:MAX_STEM_CHARS].rstrip(' .')}_{mark}"
+    return f"{stem}_file" if not stem or WINDOWS_DEVICES.match(stem) else stem
+
+
 def _decode_text(content: bytes) -> str:
     """
     Decode an uploaded text file without silently dropping characters.
@@ -207,6 +228,11 @@ def _decode_text(content: bytes) -> str:
     """
     if content.startswith((b"\xff\xfe", b"\xfe\xff")):
         return content.decode("utf-16")
+    # UTF-16 without a mark: in Latin text every second byte is zero
+    sample = content[:2000]
+    if len(sample) >= 4 and sample.count(0) > len(sample) * 0.3:
+        encoding = "utf-16-le" if sample[1::2].count(0) >= sample[::2].count(0) else "utf-16-be"
+        return content.decode(encoding, errors="replace")
     try:
         return content.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -220,20 +246,14 @@ def _text_to_pdf(text: str, pdf_path: Path) -> None:
     main font lacks, so symbols (₹, curly quotes) and other scripts (Hindi, Chinese,
     Arabic) are drawn instead of being replaced by dots.
     """
-    try:
-        import pymupdf as fitz
-    except ImportError:
-        import fitz
-    import html
-
     body = html.escape(text or " ")
-    story = fitz.Story(
+    story = pymupdf.Story(
         html=f"<p style='font-family: sans-serif; font-size: 10pt; white-space: pre-wrap;'>{body}</p>"
     )
-    page_rect = fitz.paper_rect("a4")
+    page_rect = pymupdf.paper_rect("a4")
     text_area = page_rect + (50, 50, -50, -50)
 
-    writer = fitz.DocumentWriter(str(pdf_path))
+    writer = pymupdf.DocumentWriter(str(pdf_path))
     more = True
     while more:
         device = writer.begin_page(page_rect)
@@ -267,45 +287,15 @@ async def _read_upload(file: UploadFile, max_bytes: int) -> bytes:
         chunks.append(chunk)
 
 
-def _pdf_page_count(content: bytes) -> int:
+def _inspect_pdf(content: bytes) -> dict:
+    """{"pages": 0 for a file that is not a readable PDF, "locked": needs a password, "has_text": not only scans}"""
     try:
-        import pymupdf as fitz
-    except ImportError:
-        import fitz
-
-    try:
-        with fitz.open(stream=content, filetype="pdf") as doc:
-            return doc.page_count
+        with pymupdf.open(stream=content, filetype="pdf") as doc:
+            locked = bool(doc.needs_pass)
+            has_text = not locked and any(page.get_text("text").strip() for page in doc)
+            return {"pages": doc.page_count, "locked": locked, "has_text": has_text}
     except Exception:
-        return 0
-
-
-def _pdf_opens(content: bytes) -> bool:
-    """False for files that are not readable PDFs."""
-    try:
-        import pymupdf as fitz
-    except ImportError:
-        import fitz
-
-    try:
-        with fitz.open(stream=content, filetype="pdf") as doc:
-            return doc.page_count > 0
-    except Exception:
-        return False
-
-
-def _pdf_has_text(content: bytes) -> bool:
-    """False for corrupt PDFs and for image-only PDFs such as scans."""
-    try:
-        import pymupdf as fitz
-    except ImportError:
-        import fitz
-
-    try:
-        with fitz.open(stream=content, filetype="pdf") as doc:
-            return any(page.get_text("text").strip() for page in doc)
-    except Exception:
-        return False
+        return {"pages": 0, "locked": False, "has_text": False}
 
 
 def _public(report: dict) -> dict:
@@ -394,23 +384,29 @@ async def upload_document(file: UploadFile = File(...)):
 
     DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    stem = Path(original_name).stem
+    stem = _safe_stem(original_name)
     content = await _read_upload(file, int(MAX_UPLOAD_MB * 1024 * 1024))
 
     # Identical uploads share one stored file, so their audit can be reused
     content_id = hashlib.sha256(content).hexdigest()[:12]
 
     if ext == ".pdf":
-        if not _pdf_opens(content):
+        pdf = _inspect_pdf(content)
+        if pdf["locked"]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{original_name} is password-protected. Save a copy without the password and upload that.",
+            )
+        if not pdf["pages"]:
             raise HTTPException(status_code=400, detail=f"{original_name} could not be opened as a PDF.")
-        pages = _pdf_page_count(content)
+        pages = pdf["pages"]
         if pages > MAX_PDF_PAGES:
             raise HTTPException(
                 status_code=413,
                 detail=f"{original_name} has {pages} pages; this demo audits contracts of up to {MAX_PDF_PAGES} pages.",
             )
         # With Tesseract installed, scanned PDFs are read with OCR
-        if not _pdf_has_text(content) and not ocr_available():
+        if not pdf["has_text"] and not ocr_available():
             raise HTTPException(
                 status_code=400,
                 detail=(
@@ -419,7 +415,7 @@ async def upload_document(file: UploadFile = File(...)):
                 ),
             )
 
-        dest_path = _safe_document_path(original_name)
+        dest_path = _safe_document_path(f"{stem}{ext}")
         if dest_path.exists() and dest_path.read_bytes() != content:
             dest_path = _safe_document_path(f"{stem}_{content_id}{ext}")
         if not dest_path.exists():
@@ -427,7 +423,7 @@ async def upload_document(file: UploadFile = File(...)):
     else:
         # The pipeline reads PDFs, so convert text/markdown/docx first
         try:
-            text_str = docx_to_text(content) if ext == ".docx" else _decode_text(content)
+            text_str = strip_control(docx_to_text(content) if ext == ".docx" else _decode_text(content))
         except Exception as e:
             raise HTTPException(status_code=400, detail=f"Could not read {original_name}: {e}")
 

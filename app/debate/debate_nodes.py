@@ -5,6 +5,7 @@ from app import diagnostics
 from app.auditing.auditor import Auditor
 from app.verification.verifier import Verifier
 from app.verification.grounding import ground_evidence
+from app.verification.rule_checks import check as rule_check, sides_from_parties
 from app.verification.verification_models import VerificationResult
 
 
@@ -82,6 +83,12 @@ class DebateNodes:
             evidence=evidence,
         )
         verification["grounding"] = grounding_report
+        # Code checks for what the Skeptic tends to miss: a limit the quotes do not state, and
+        # a mutual clause described as one-sided. They can only turn ACCEPTED into CORRECTED
+        checked = rule_check(finding, verification, sides_from_parties(state.get("parties")))
+        if checked.get("verdict") != verification.get("verdict"):
+            diagnostics.record("rule_check", round=state.get("round_number", 1), problems=checked["rule_checks"])
+        verification = checked
 
         state["verification"] = verification
         self._record_verdict(state)
@@ -106,6 +113,15 @@ class DebateNodes:
         )
 
         # None means the Auditor conceded the finding cannot be supported
+        if revised_finding is None:
+            # Kept so the report can say the topic was checked and why the finding went;
+            # without it the probe ended with no finding and no status, and vanished
+            state["audit_status"] = "withdrawn"
+            state["audit_reasoning"] = (
+                f"The Auditor withdrew its finding ({self.auditor.generator.last_status}) after the Skeptic's "
+                f"review. Auditor: {self.auditor.generator.last_reasoning} "
+                f"Skeptic: {(state.get('verification') or {}).get('reasoning', '')}"
+            ).strip()
         state["finding"] = revised_finding
         diagnostics.record("auditor_answer", round=state.get("round_number", 1) + 1,
                            status="revised" if revised_finding else self.auditor.generator.last_status,
